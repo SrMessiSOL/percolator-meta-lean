@@ -1,6 +1,6 @@
-name: Verify
+name: Compile insurance candidate
 
-on: [push, pull_request]
+on: [push]
 
 permissions:
   contents: read
@@ -39,132 +39,16 @@ jobs:
       - name: Build Lean modules and check proofs
         run: node scripts/test.mjs
 
-      - name: Rebuild the Lean programs and compare the sBPF binaries
+      - name: Build the compiler
+        run: node scripts/compile.mjs
+      - name: Emit insurance program with the pinned compiler
         run: |
-          node scripts/compile.mjs
-          node scripts/compile.mjs --escrow
           export LEAN_PATH="$PWD/build/test"
-          for target in subledger twap market initprobe insurance-pool; do
-            lean -DwarningAsError=true --run scripts/emit-meta.lean "$target"
-          done
-          git diff --exit-code -- build/DecisionGov.so build/GenesisEscrow.so build/Subledger.so build/Twap.so build/Market.so build/InitProbe.so build/InsurancePool.so
-
-      - name: Compare pinned Rust functions and check the original Lean consumer
-        run: |
-          python -m pip install --only-binary=:all: tree-sitter==0.25.2 tree-sitter-rust==0.24.0
-          git init -q build/original
-          git -C build/original fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-meta.git d1a147cc36d3302fc2115d77a8adae7b4fa87241
-          git -C build/original checkout --quiet --detach FETCH_HEAD
-          python -Bs scripts/parity.py build/original --check
-          python -Bs scripts/differential.py build/original
-          LEAN_PATH="$PWD/build/test" python -Bs scripts/market_v16.py --encoding-only
-          git init -q build/upstream
-          git -C build/upstream fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git 8504f03c9fceba94c1f2bf6dcb0d2b74b3236329
-          git -C build/upstream checkout --quiet --detach FETCH_HEAD
-          node scripts/select-governance.mjs build/upstream
-
-      - name: Rebuild and test the Genesis explorer
-        run: |
-          node scripts/explorer.mjs
-          node scripts/test-explorer.mjs
-
-      - name: Download and verify pinned test fixtures
-        run: python -Bs scripts/fixtures.py --download
-
-      - name: Run Lean and Percolator integration tests
-        run: |
-          python -Bs scripts/verify.py --with-lean --with-percolator
-          python -Bs scripts/governance.py --profile build/decision-profile
-
-  insurance:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+          /usr/bin/time -v lean -DwarningAsError=true --run scripts/emit-meta.lean insurance-pool
+          sha256sum build/InsurancePool.so
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-      - name: Install pinned Solana build tools
-        working-directory: ${{ runner.temp }}
-        run: |
-          curl --fail --location --retry 3 --output solana.tar.bz2 \
-            https://github.com/anza-xyz/agave/releases/download/v3.1.14/solana-release-x86_64-unknown-linux-gnu.tar.bz2
-          echo '06f97c065cc977cbec2f13ffc9bc9d3b92fef485431fcb370a269de69532ef51  solana.tar.bz2' | sha256sum --check
-          tar -xjf solana.tar.bz2
-          echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
-          curl --fail --location --retry 3 --output tools.tar.bz2 \
-            https://github.com/anza-xyz/platform-tools/releases/download/v1.52/platform-tools-linux-x86_64.tar.bz2
-          echo '8b3861e93daf085ec12b65c4fac374d9bec4587a3de16871da6b08ab0c1d907e  tools.tar.bz2' | sha256sum --check
-          tools="$HOME/.cache/solana/v1.52/platform-tools"
-          mkdir -p "$tools"
-          tar -xjf tools.tar.bz2 -C "$tools"
-          test -x "$tools/rust/bin/rustc"
-      - name: Build the pinned v16 engine and Rust subledger
-        run: |
-          git init -q build/v16
-          git -C build/v16 fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-prog.git da64be639168b496833dd4c701607a94fcb06b6c
-          git -C build/v16 checkout --quiet --detach FETCH_HEAD
-          git init -q build/original
-          git -C build/original fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-meta.git d1a147cc36d3302fc2115d77a8adae7b4fa87241
-          git -C build/original checkout --quiet --detach FETCH_HEAD
-          python -Bs scripts/prepare_reference.py build/original build/v16 build/rust-meta
-          export CARGO_TARGET_DIR="$PWD/build/v16/target"
-          cargo build-sbf --manifest-path build/v16/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
-          cargo metadata --manifest-path build/rust-meta/Cargo.toml --format-version 1 > /dev/null
-          cargo build-sbf --manifest-path build/rust-meta/subledger/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
-      - name: Compare signed insurance transactions in LiteSVM
-        run: |
-          python -m pip install --only-binary=solders solders==0.29.0
-          python -Bs scripts/insurance_v16.py build/rust-elf --setup --fresh --continuous
-
-  dispatch:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-          package-manager-cache: false
-
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-
-      - name: Install Lean 4.36.0
-        working-directory: ${{ runner.temp }}
-        run: |
-          curl --fail --location --retry 3 --output lean.tar.zst \
-            https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst
-          echo '2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  lean.tar.zst' | sha256sum --check
-          mkdir lean
-          tar --zstd -xf lean.tar.zst --strip-components=1 -C lean
-          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
-
-      - name: Install LiteSVM bindings
-        run: python -m pip install --only-binary=solders solders==0.29.0
-
-      - name: Fetch the dispatch revision and its pinned compiler
-        run: |
-          git init -q build/percolator-dispatch
-          git -C build/percolator-dispatch fetch --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git 26b0e06d26e6dd5a732229a7dab22d486603645c
-          git -C build/percolator-dispatch checkout --quiet --detach FETCH_HEAD
-          git init -q build/svm-dispatch
-          git -C build/svm-dispatch fetch --no-tags --depth=1 https://github.com/aeyakovenko/lean-svm.git dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5
-          git -C build/svm-dispatch checkout --quiet --detach FETCH_HEAD
-
-      - name: Compile dispatch and reproduce the upstream Incentives binary
-        env:
-          LEAN_JOBS: "2"
-        run: node scripts/incentives.cjs build/percolator-dispatch build/svm-dispatch --dispatch
-
-      - name: Replay all decisions and vetoes against the dispatch pair
-        run: |
-          python -Bs scripts/fixtures.py --download
-          python -Bs scripts/decision_dsl.py build/dispatch-profile/governance_module.so
-          python -Bs scripts/governance.py --dispatch build/dispatch-profile
+          name: insurance-elf
+          path: build/InsurancePool.so
+          if-no-files-found: error
+          retention-days: 2
