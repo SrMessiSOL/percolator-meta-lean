@@ -2,24 +2,30 @@
 
 Experimental governance for Percolator on Solana. This independent project has two paths.
 
-- **New DAO.** A [compiled Genesis program](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens two MetaDAO decision markets in LiteSVM.
+- **New DAO.** [Genesis](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens MetaDAO decision markets in LiteSVM.
 - **Existing DAO.** MetaDAO decision markets authorize one change to Percolator incentives. [Integration tests](INTEGRATION.md) cover the compiled adapter, Squads and the Percolator incentive module.
 
-**Version 0.6.1 is a local prototype.** Genesis can now deposit voting funds into the [Percolator insurance pool](INSURANCE.md). A ballot records nominal principal. A withdrawal pays the value of the receipt, which can fall to zero. The original refundable mode is still available. All tokens and signers are disposable. Nothing has been deployed to Solana.
+**Version 0.7 is a local prototype.** Insured Genesis now uses Percolator's full Core program. A ballot records nominal deposits into the [insurance pool](INSURANCE.md). A withdrawal pays the value of the receipt, which can fall to zero. All tokens and signers are disposable. No programs were deployed and no transaction was sent to a public network.
 
-[Replay of devnet programs](DEVNET.md) compares eight signed swaps on two sets of rules. With the pinned v0.6.0 programs the first proposal passes. With the recorded devnet programs it fails and the provider keeps the LP. Both transaction sequences run locally.
+### Trading after Genesis
+
+Two depositors used their recovered collateral to trade five contracts each in [three signed LiteSVM tests](INSURANCE.md). Both posted 100 units of mock quote at an entry price of 100. At a closing price of 110 the long withdrew 150 and the short withdrew 50. At 90 the payouts reversed. At 100 each withdrew 100. Each close left zero open interest. The [test log](results/insured-genesis.txt) also shows the rejected withdrawal below initial margin and the subsequent DAO decisions.
+
+### Same trades, different decisions
+
+We replayed the same eight signed swaps under two sets of rules. The first proposal passed with the pinned MetaDAO v0.6.0 binaries. Under the [programs sampled from devnet](DEVNET.md), the proposal failed and the original provider kept the LP. The test compares two local runs with different durations, TWAP rules and thresholds.
 
 ### What is written in Lean?
 
-Both programs in this project, [GenesisEscrow](DecisionGov/Insured.lean) and [DecisionGov](DecisionGov/Adapter.lean), compile from Lean 4 to sBPF v3 with LeanSVM. The models, proofs and compiler entrypoints are Lean too. Node.js runs the builds, Python drives signed transactions in LiteSVM, and the local explorer uses HTML and JavaScript. MetaDAO, Squads and SPL Token run as external programs. The tests use Percolator's original Lean Insurance module and four original Core handlers with a reduced dispatcher. The full perps engine is outside this experiment.
+Both programs in this project, [GenesisEscrow](DecisionGov/Insured.lean) and [DecisionGov](DecisionGov/Adapter.lean), compile from Lean 4 to sBPF v3 with LeanSVM. The models, proofs and compiler entrypoints are Lean too. Node.js runs the builds, Python drives signed transactions in LiteSVM, and the local explorer uses HTML and JavaScript. MetaDAO, Squads and SPL Token run as external programs. The tests load the complete Lean Core and Insurance programs from the pinned Percolator revision. Only a subset of the available instructions is exercised.
 
-The [verification workflow](.github/workflows/verify.yml) rebuilds both programs from Lean and compares the resulting binaries byte for byte to the committed files. The integration tests load separate pinned Percolator binaries and external fixtures. [Rebuild instructions](INSURANCE.md#reproduce) cover the insurance module and the reduced Core dispatcher.
+The [verification workflow](.github/workflows/verify.yml) rebuilds both programs from Lean and compares the resulting binaries byte for byte to the committed files. The integration tests load separate pinned Percolator binaries and external fixtures. [Rebuild instructions](INSURANCE.md#reproduce) cover Core and Insurance. A separate [workflow](.github/workflows/rebuild-core.yml) rebuilds Core and checks it against Percolator’s manifest.
 
 ## Genesis and DAO-owned liquidity
 
 The [signed insurance test](results/insured-genesis.txt) starts with one million COIN and 100,000 units of mock quote. Depositors vote 65,000 to 35,000 on competing allocations of the entire supply. The same plan wins with no loss and with simulated losses of 20% and 100%. In a separate 50/50 tie, both owners can redeem their remaining shares after the deadline. All COIN stays locked because no plan won. The original [refundable election](results/escrow-and-dao.txt) and [tie](results/escrow-tie.txt) still run separately.
 
-A volunteer pairs 100,000 claimed COIN with 10,000 mock USDC. After eight swaps and the first approval, the provider voluntarily contributes both assets and Squads deposits them under DAO control. The second market runs on this DAO-owned position. Eight more swaps lead to the second vote, allowing Squads to redeem into its treasury. The provider's contribution includes an extra 5,499.867781 COIN to restore the desired deposit after trading.
+In the pinned v0.6.0 test a volunteer pairs 100,000 claimed COIN with 10,000 mock USDC. After eight swaps and the first approval, the provider voluntarily contributes both assets and Squads deposits them under DAO control. The second market runs on this DAO-owned position. Eight more swaps lead to the second vote, allowing Squads to redeem into its treasury. The provider's contribution includes an extra 5,499.867781 COIN to restore the desired deposit after trading.
 
 Read [the election rules](GENESIS.md), [program instructions and test assumptions](ESCROW.md) and [the off-chain liquidity choices](DecisionGov/Strategy.lean). The preexisting DAO adapter remains independent of this new-DAO experiment.
 

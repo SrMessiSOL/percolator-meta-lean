@@ -28,7 +28,7 @@ With an initially empty pool at par those shares represent 0.001 quote.
 All three winning runs pay the same one million COIN on the original mint.
 For the losses, [the test harness](scripts/insurance_bank.py) directly
 reclassifies insurance cash into the market buffer. The SPL balance stays
-constant. The experiment runs no perps trade or liquidation. Pricing, requests,
+constant. No liquidation or trading loss is generated. Pricing, requests,
 payouts and forfeitures still go through the compiled programs. Counting the
 nominal vote even after a total loss is a design choice to review.
 
@@ -37,7 +37,30 @@ After the trigger window the owners retract and receive 19,999.9992 and
 20,000 respectively. Claims and burns fail. All COIN remains in custody
 indefinitely under the current rules. There is no fallback administrator.
 
-Only the first run proceeds into the [two MetaDAO markets](ESCROW.md).
+Only the first run proceeds into a [signed perps test](scripts/core_market.py).
+Two depositors each post 100 units of recovered quote as collateral per trade.
+They sign both the opening and the reduce-only close of five contracts per
+side. With a starting price of 100 the initial margin is 50 and maintenance
+is 25. A withdrawal that would leave one raw unit less than the required
+initial margin fails with error 107 and leaves the accounts unchanged.
+
+| Entry | Exit | Long withdrawal | Short withdrawal |
+| ---: | ---: | ---: | ---: |
+| 100 | 100 | 100 | 100 |
+| 100 | 110 | 150 | 50 |
+| 100 | 90 | 50 | 150 |
+
+The test oracle moves by 0.5 every two slots while a trade is open. Two
+rounds of portfolio refreshes collect losses and pay gains at each new price.
+The test checks both portfolios, open interest, collateral and SPL balances
+along the way. Each close leaves zero open interest. Across all three trades
+the two opposite moves cancel out. The participants recover their original
+balances and the insurance pool and COIN accounts stay unchanged. Trading
+fees are zero in this fixture. Default and liquidation remain untested.
+
+The same local bank then tests the [two MetaDAO markets](ESCROW.md) with
+the v0.6.0 binaries. A [separate replay](DEVNET.md) uses a devnet snapshot
+and stops after the first proposal fails.
 A voluntary LP contributes claimed COIN and an independent quote asset.
 The test checks that the insurance pool is unchanged after both markets.
 There is no automatic spending of surplus or guarantee of starting liquidity.
@@ -95,10 +118,12 @@ It must sign that deposit. Use the same receipt on subsequent operations.
 [Percolator Insurance](https://github.com/aeyakovenko/percolator-lean/tree/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/Percolator/Insurance/Impl)
 builds to the 43,416-byte ELF listed in the pinned
 [programs.json](https://github.com/aeyakovenko/percolator-lean/blob/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/programs.json).
-[CoreInsurance.lean](scripts/CoreInsurance.lean) exposes only the original
-InitDex, CreateMarket, DepositInsurance and WithdrawInsurance handlers.
-Its 18,456-byte ELF is a local test fixture. It cannot operate a perps exchange.
-The Python harness checks both hashes before installing them in LiteSVM.
+The 244,976-byte [Core](https://github.com/aeyakovenko/percolator-lean/blob/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/Percolator/Core/Program.lean)
+ELF contains all 23 entries in the same pinned dispatcher. Its SHA-256 is
+`e3abc9852d6e4184e9deaf48ac1e851b7a0a1b28b842ab722f415bf541bd7558`.
+[CoreInsurance.lean](scripts/CoreInsurance.lean) is retained for one baseline
+comparison with the older four-instruction test. The main Genesis tests
+require the full Core. The harness checks the hashes before loading any ELF.
 
 [Receipt.lean](DecisionGov/Receipt.lean) models the pinned Lean share math.
 [Insurance.lean](DecisionGov/Insurance.lean) separately models the
@@ -118,21 +143,29 @@ node scripts/test.mjs
 python -m pip install solders==0.29.0
 python -Bs scripts/fixtures.py --download
 python -Bs scripts/insurance_bank.py
+python -Bs scripts/core_market.py build/genesis-trace.json
 python -Bs scripts/escrow_dao.py build/genesis-trace.json --insured
 python -Bs scripts/verify.py --with-lean --with-percolator
 ```
 
-To rebuild locally after the module tests, set up a separate, clean upstream
-checkout. These commands assume the default LeanSVM path created by the tests.
+The [native Core workflow](.github/workflows/rebuild-core.yml) uses the pinned
+LeanSVM CLI with `--certify`. Its [first successful run](https://github.com/SrMessiSOL/percolator-meta-lean/actions/runs/52067750901)
+spent about 27 minutes building the compiler and modules and 15 minutes
+compiling and checking Core. These are observations on one GitHub runner.
+
+For a local rebuild after the module tests, set up a separate, clean upstream
+checkout. The following commands use the default LeanSVM path created by the
+tests. The local driver uses `lean --run` and may take longer.
 
 ```sh
 git clone https://github.com/aeyakovenko/percolator-lean.git ../upstream
 git -C ../upstream checkout --detach 8504f03c9fceba94c1f2bf6dcb0d2b74b3236329
 node scripts/compile.mjs --escrow
 node scripts/incentives.cjs ../upstream .lake/packages/lean-svm --insurance
+node scripts/incentives.cjs ../upstream .lake/packages/lean-svm --core
 python -Bs scripts/verify.py --with-lean --with-percolator
 ```
 
-The build compares Insurance to the pinned upstream size and SHA-256.
+The build compares Insurance and Core to the pinned upstream sizes and SHA-256.
 The signed tests compare GenesisEscrow and CoreInsurance to the recorded
 local hashes. Start from a clean build directory when changing source pins.

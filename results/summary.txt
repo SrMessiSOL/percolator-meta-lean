@@ -14,6 +14,8 @@ Running InsuranceTests
 PASS InsuranceTests
 Running ReceiptTests
 PASS ReceiptTests
+Running NoWinnerTests
+PASS NoWinnerTests
 Running genesis-election
 PASS genesis-election
 Running distribution-spl
@@ -30,6 +32,8 @@ Running genesis
 PASS genesis
 Running insurance-bank
 PASS insurance-bank
+Running devnet-checks
+PASS devnet-checks
 Running signed-squads
 PASS signed-squads
 Running signed-markets
@@ -42,5 +46,7 @@ Running escrow-tie
 PASS escrow-tie
 Running insured-genesis
 PASS insured-genesis
+Running devnet-replay
+PASS devnet-replay
 Running signed-percolator
 PASS signed-percolator

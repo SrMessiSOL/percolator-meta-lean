@@ -49,8 +49,7 @@ balances remain unchanged through the decision.
   The new-DAO decision tests concern liquidity. They do not prove the
   incentive adapter accepts a new typed proposal layout in a live deployment.
 - No addresses are assumed for GenesisEscrow, DecisionGov, Percolator Core
-  or Insurance on devnet. This version uses a reduced Core dispatcher
-  and the original Insurance binary locally.
+  or Insurance on devnet. The Core and Insurance binaries run locally.
 
 ## Compatibility details
 

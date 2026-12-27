@@ -9,9 +9,9 @@ PASS  reject incomplete supply on final append (447 CU)
 PASS  reject changes to completed plan (384 CU)
 PASS  PDA allocates and assigns ballot (4310 CU)
 PASS  signed principal deposit (5083 CU)
-PASS  PDA allocates and assigns ballot (7310 CU)
+PASS  PDA allocates and assigns ballot (4310 CU)
 PASS  signed principal deposit (5083 CU)
-PASS  PDA allocates and assigns ballot (8810 CU)
+PASS  PDA allocates and assigns ballot (4310 CU)
 PASS  signed principal deposit (5083 CU)
 PASS  failed SPL deposit rolls back principal (5155 CU)
 PASS  reject incorrect principal (528 CU)
@@ -44,8 +44,8 @@ PASS  reject unpaid recipient at exclusive deadline (3833 CU)
 PASS  close escrow at deadline (4827 CU)
 PASS  reject repeated closure (156 CU)
 PASS  GenesisEscrow paid 850000000000, burned 150000000000, both vaults empty, all voting principal returned (base units)
-PASS  refuse COIN with active mint authority (2047 CU)
-PASS  initialize fixed COIN and empty quote vaults (2297 CU)
+PASS  refuse COIN with active mint authority (5047 CU)
+PASS  initialize fixed COIN and empty quote vaults (5297 CU)
 PASS  register voluntary LP terms (419 CU)
 PASS  reject incomplete supply on final append (447 CU)
 PASS  reject changes to completed plan (384 CU)
@@ -53,12 +53,12 @@ PASS  register competing no-LP plan (418 CU)
 PASS  reject incomplete supply on final append (447 CU)
 PASS  reject changes to completed plan (384 CU)
 PASS  PDA allocates and assigns ballot (4310 CU)
-PASS  signed principal deposit (3583 CU)
+PASS  signed principal deposit (6583 CU)
+PASS  PDA allocates and assigns ballot (8810 CU)
+PASS  signed principal deposit (6583 CU)
 PASS  PDA allocates and assigns ballot (4310 CU)
-PASS  signed principal deposit (3583 CU)
-PASS  PDA allocates and assigns ballot (4310 CU)
-PASS  signed principal deposit (3583 CU)
-PASS  failed SPL deposit rolls back principal (3655 CU)
+PASS  signed principal deposit (6583 CU)
+PASS  failed SPL deposit rolls back principal (6655 CU)
 PASS  reject incorrect principal (528 CU)
 PASS  signed principal ballot (557 CU)
 PASS  signed principal ballot (557 CU)
@@ -66,68 +66,72 @@ PASS  signed principal ballot (557 CU)
 PASS  reject switch without retraction (361 CU)
 PASS  refresh signed weight without double counting (586 CU)
 PASS  reject stale nonce (353 CU)
-PASS  reject withdrawal while backing (2186 CU)
+PASS  reject withdrawal while backing (5186 CU)
 PASS  reject premature seal (345 CU)
 PASS  reject new vote at cutoff (552 CU)
 PASS  reject minority plan (355 CU)
 PASS  seal 65,000 vs 35,000 with full turnout (372 CU)
 PASS  reject second seal (192 CU)
 PASS  retract sealed ballot (403 CU)
-PASS  refund all voting principal (3452 CU)
+PASS  refund all voting principal (6452 CU)
 PASS  retract sealed ballot (403 CU)
-PASS  refund all voting principal (3452 CU)
+PASS  refund all voting principal (6452 CU)
 PASS  retract sealed ballot (403 CU)
-PASS  refund all voting principal (3452 CU)
-PASS  reject losing plan claim (2172 CU)
-PASS  reject other signer (2355 CU)
-PASS  reject unrelated destination (2006 CU)
-PASS  recipient 1 claims through escrow PDA (3631 CU)
-PASS  recipient 2 claims through escrow PDA (3631 CU)
-PASS  recipient 3 claims through escrow PDA (3631 CU)
-PASS  reject duplicate claim (2364 CU)
+PASS  refund all voting principal (6452 CU)
+PASS  reject losing plan claim (5172 CU)
+PASS  reject other signer (5355 CU)
+PASS  reject unrelated destination (5006 CU)
+PASS  recipient 1 claims through escrow PDA (6631 CU)
+PASS  recipient 2 claims through escrow PDA (6631 CU)
+PASS  recipient 3 claims through escrow PDA (6631 CU)
+PASS  reject duplicate claim (5364 CU)
 PASS  reject early burn (313 CU)
-PASS  close escrow at deadline (2091 CU)
+PASS  close escrow at deadline (5091 CU)
 PASS  reject repeated closure (156 CU)
 PASS  GenesisEscrow paid 1000000000000, burned 0, both vaults empty, all voting principal returned (base units)
 PASS  LP identity, claimed allocation and intended pair match the sealed proposal
 Continue from the full election in the original bank. The LP uses independent quote.
-PASS  new empty DAO + Squads multisig, signed by creator and payer, 122670 CU
+PASS  new empty DAO + Squads multisig, signed by creator and payer, 110670 CU
 Offline fixtures: mock USDC, global config, disposable Initiate/Execute member,
 signed vault creation and trades under a simulated clock. Only the DAO votes.
-PASS  Squads queues vault transaction (34660 CU)
-PASS  Squads opens proposal (15954 CU)
+PASS  Squads queues vault transaction (30160 CU)
+PASS  Squads opens proposal (12954 CU)
 PASS  provide_liquidity 46976 CU
 PASS  Conditional Vault creates question (21030 CU)
-PASS  Conditional Vault creates vault and outcome mints (49488 CU)
-PASS  Conditional Vault creates vault and outcome mints (57011 CU)
-PASS  initialize_proposal 32833 CU
-PASS  stake_to_proposal 40333 CU
-PASS  launch_proposal 154113 CU
+PASS  Conditional Vault creates vault and outcome mints (52486 CU)
+PASS  Conditional Vault creates vault and outcome mints (51009 CU)
+PASS  initialize_proposal 31333 CU
+PASS  stake_to_proposal 38833 CU
+PASS  launch_proposal 131613 CU
 PASS  launch with 1 LP(s), raw deposits (10000000000, 100000000000) (quote, base)
 PASS  conditional reserves 50000 COIN and 5000 USDC, extra base units left in spot: 0
 PASS  fund local trader with mock quote only (119 CU)
+PASS  duration 86400s, TWAP delay 0s, threshold 300 bps
 PASS  eight signed swaps, observed TWAPs 105488825162 102250162663
-PASS  Futarchy approval and DAO vote (212427 CU)
+PASS  Futarchy settlement and DAO vote (203418 CU)
+PASS  proposal approved by DAO
 PASS  contributor top-up in raw COIN units 5499867781 quote retained 598500000
-PASS  short quote rolls back withdrawal, donation and vote execution (107158 CU)
-PASS  atomic handoff to vault via Squads (122081 CU)
+PASS  short quote rolls back withdrawal, donation and vote execution (108685 CU)
+PASS  atomic handoff to vault via Squads (123608 CU)
 PASS  recipient 1 recovers 100 COIN to stake again (33341 CU)
-PASS  Squads queues vault transaction (38179 CU)
-PASS  Squads opens proposal (12954 CU)
+PASS  Squads queues vault transaction (32179 CU)
+PASS  Squads opens proposal (15954 CU)
 PASS  Conditional Vault creates question (19530 CU)
-PASS  Conditional Vault creates vault and outcome mints (55488 CU)
-PASS  Conditional Vault creates vault and outcome mints (57011 CU)
+PASS  Conditional Vault creates vault and outcome mints (67486 CU)
+PASS  Conditional Vault creates vault and outcome mints (54009 CU)
 PASS  initialize_proposal 29833 CU
 PASS  stake_to_proposal 38833 CU
-PASS  launch_proposal 154113 CU
+PASS  launch_proposal 140613 CU
 PASS  launch with 1 LP(s), raw deposits (10000000000, 100000000000) (quote, base)
 PASS  conditional reserves 50000 COIN and 5000 USDC, extra base units left in spot: 0
 PASS  second decision market launched entirely from the DAO-owned LP
 PASS  Squads rejects redemption before approval (19793 CU)
 PASS  fund local trader with mock quote only (119 CU)
+PASS  duration 86400s, TWAP delay 0s, threshold 300 bps
 PASS  eight signed swaps, observed TWAPs 105488825162 102250162663
-PASS  Futarchy approval and DAO vote (212427 CU)
-PASS  Squads redeems LP into its vault (73351 CU)
+PASS  Futarchy settlement and DAO vote (206427 CU)
+PASS  proposal approved by DAO
+PASS  Squads redeems LP into its vault (74860 CU)
 PASS  final trader balances (raw COIN, mock USDC) (5463327655, 400000000) (5463327655, 400000000)
 PASS  treasury and AMM fees (raw COIN, mock USDC) (94500132219, 10598500000) (73080252, 3000000)
 PASS  one bank and fixed COIN mint from Genesis to final DAO redemption

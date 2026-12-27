@@ -33,7 +33,9 @@ def main():
     print(f"GenesisEscrow.so {len(elf)} bytes SHA-256 {digest}")
     if args.insured:
         import insured_genesis
+        import core_market
         bank = insured_genesis.run(args.trace)
+        core_market.run(bank)
     else:
         bank = escrow_trace.full_bank(args.trace)
     vm, payer, coin, signers = bank.vm, bank.payer, bank.coin, bank.signers

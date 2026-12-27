@@ -1,8 +1,8 @@
 """Signed, offline Insurance and Core tests for aeyakovenko/percolator-lean@8504f03c.
 
-Insurance is the upstream ELF pinned in programs.json. CoreInsurance is a
-local dispatch of upstream Core ops 0, 2, 8 and 9. This market never trades
-and needs no oracle update. See upstream svm-runner/src/{world,new_market,
+Insurance and Core are upstream ELFs pinned in programs.json. The baseline
+case also runs on the four-handler test binary from v0.6. The separate
+core_market test uses the full Core only. See upstream svm-runner/src/{world,new_market,
 insurance_tests}.rs for the account order and Percolator/Records.lean for
 the offsets. The only simulated loss is explicitly marked in simulate_loss.
 """
@@ -19,7 +19,8 @@ from create_dao import ATA, new_mint
 
 BUILD = Path(__file__).resolve().parents[1] / "build"
 INSURANCE_HASH = "5605e13164fcfe1731191c3d649cb5957a53b9a72487714fd1795e32c8991453"
-CORE_HASH = "063a20e81398cf6b9c1e7e29bbc50e446e0fb1b933f243d94f0e245b83cc268c"
+CORE_HASH = "e3abc9852d6e4184e9deaf48ac1e851b7a0a1b28b842ab722f415bf541bd7558"
+REDUCED_HASH = "063a20e81398cf6b9c1e7e29bbc50e446e0fb1b933f243d94f0e245b83cc268c"
 RECEIPT_SIZE = 128
 LOCKED = 1_000
 UNIT = 10**6
@@ -29,13 +30,13 @@ def word(vm, key, offset):
     return unpack_from("<Q", vm.get_account(key).data, offset)[0]
 
 
-def setup(vm, payer, quote, cooldown=0, delay=0):
+def setup(vm, payer, quote, cooldown=0, delay=0, *, reduced=False):
     """Install two programs in an existing LiteSVM and initialize an empty insurance pool."""
     for value in (cooldown, delay):
         check(type(value) is int and 0 <= value <= 1_512_000, "invalid wait in slots")
     ins, core = Pubkey.new_unique(), Pubkey.new_unique()
-    for program, name, expected in [(ins, "insurance_module", INSURANCE_HASH),
-                                     (core, "CoreInsurance", CORE_HASH)]:
+    engine = (core, "CoreInsurance", REDUCED_HASH) if reduced else (core, "percolator", CORE_HASH)
+    for program, name, expected in [(ins, "insurance_module", INSURANCE_HASH), engine]:
         elf = (BUILD / (name + ".so")).read_bytes()
         check(sha256(elf).hexdigest() == expected, "wrong local ELF for " + name)
         vm.add_program(program, elf)
@@ -52,7 +53,7 @@ def setup(vm, payer, quote, cooldown=0, delay=0):
     read(vm, vault, bytes(quote) + bytes(vault) + bytes(8), 165, TOKEN)
 
     create(vm, payer, market_key, 456, core)
-    admin = Keypair().pubkey()
+    admin = payer.pubkey()
     terms = pack("<B10Q", 2, 1000, 500, 50, 0, 75, 1_000_000 * UNIT, 50, 1, 0, 10_000)
     terms += bytes(admin) + bytes(pool) + bytes(32) + bytes(admin)
     keys = [a(dex, "w"), a(market, "sw"), a(quote), a(admin)]
@@ -114,10 +115,10 @@ def refused(vm, payer, ix, label, code, *signers):
     check(all(vm.get_account(key) == data for key, data in before.items()), "failed rollback")
 
 
-def exercise(loss=0, delay=0, cooldown=0):
+def exercise(loss=0, delay=0, cooldown=0, *, reduced=False):
     vm, payer = fresh_vm()
     quote = new_mint(vm, payer)
-    bank = setup(vm, payer, quote, cooldown=cooldown, delay=delay)
+    bank = setup(vm, payer, quote, cooldown=cooldown, delay=delay, reduced=reduced)
     ins, core, pool, dex, market, vault = bank
     owner, receipt = Keypair(), Keypair()
     who, ticket = owner.pubkey(), receipt.pubkey()
@@ -184,7 +185,9 @@ def exercise(loss=0, delay=0, cooldown=0):
 
 if __name__ == "__main__":
     check(solders.__version__ == "0.29.0", "requires solders==0.29.0")
-    print("Offline signed tests. Upstream Insurance plus Core subset (0, 2, 8, 9). Mock quote only.")
+    print("Baseline with the four original handlers used by the v0.6 fixture.")
+    exercise(reduced=True)
+    print("Signed local tests with the pinned full Core and Insurance programs. Mock quote only.")
     exercise()
     exercise(loss=25 * UNIT, cooldown=5)
     exercise(delay=20)

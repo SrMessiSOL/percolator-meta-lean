@@ -271,7 +271,7 @@ class InsuredGenesis(Escrow):
 def run(trace: Path):
     check(solders.__version__ == "0.29.0", "requires solders==0.29.0")
     supply, amounts, _ = parse_trace(trace.read_text(encoding="utf-8-sig"))
-    print("Local signed Genesis and Insurance with four Core instructions, no trades.")
+    print("Signed local Genesis and Insurance with the full Percolator Core. Mock quote only.")
     ordinary = InsuredGenesis(supply, amounts)
     ordinary.exercise(loss=0)
     InsuredGenesis(supply, amounts, delay=3).exercise(loss=sum(PRINCIPAL) // 5)
