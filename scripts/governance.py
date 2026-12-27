@@ -1,0 +1,152 @@
+"""Decision-market replacement of the Percolator Incentives governance producer.
+
+Each ballot starts with fresh test liquidity and the pinned v0.6.0 programs.
+Only Incentives accounts and the original receipt cross to the veto bank.
+The bank boundary is explicit. No live DAO, RPC, tokens or private wallet.
+"""
+import argparse
+from pathlib import Path
+from struct import pack, unpack_from
+
+from bootstrap import provide
+from bridge import (ASSETS, INC, RPROG, SYS, Instruction, Keypair, Pubkey, a, action_fixture,
+                    addr, check, create_vote, execute, fresh_vm, getkey, load, public, read,
+                    reject, send, setup_inc, weight_ix)
+from settlement import settle
+
+
+def commit(f, raw):
+    t = bytearray(f['transactionData'][:334])
+    f['ixData'] = raw
+    f['transactionData'] = bytes(t) + pack('<I', len(raw)) + raw + bytes(4)
+
+
+def decide(vm, payer, f, number, passed):
+    executor = Keypair()
+    ms = create_vote(vm, payer, f, executor)
+    settle(vm, f, executor.pubkey(), payer, passed, run_launch=True, provide=provide,
+           run_trades=True, number=number)
+    execute(vm, payer, f, ms, executor, refuse=not passed, require_cpi=passed)
+    if passed:
+        execute(vm, payer, f, ms, executor, refuse=True, require_cpi=False)
+
+
+def second_ballot(f):
+    # A different Squads transaction (43) and Futarchy proposal (8).
+    g = dict(f)
+    owner = getkey(f, 'squadsOwner')
+    t = bytearray(f['transactionData'])
+    base = [b'multisig', bytes(t[8:40]), b'transaction', pack('<Q', 43)]
+    tx, tb = Pubkey.find_program_address(base, owner)
+    sq, _ = Pubkey.find_program_address(base + [b'proposal'], owner)
+    eph, eb = Pubkey.find_program_address([b'multisig', bytes(tx), b'ephemeral_signer', bytes(1)], owner)
+    market = addr(getkey(f, 'metaOwner'), b'proposal', sq)
+    g.update(transaction=bytes(tx), squads=bytes(sq), ephemeral=bytes(eph), futarchy=bytes(market))
+    t[72:81] = pack('<QB', 43, tb)
+    t[87] = eb
+    t[127:159] = bytes(eph)
+    t[223:319] = bytes(market) + bytes(sq) + bytes(tx)
+    g['transactionData'] = bytes(t)
+    commit(g, bytes([3]) + f['output'] + pack('<QQ', 7, 20000))
+    return g
+
+
+def apply(vm, payer, f, key, op, target, reward):
+    prop = getkey(f, 'output')
+    mark = addr(INC, b'inca', key, prop)
+    p = payer.pubkey()
+    if op == 0:
+        ix = Instruction(INC, bytes([9]), [a(key,'w'), a(prop), a(p,'sw'), a(SYS), a(target,'w'), a(reward)])
+    elif op == 1:
+        ix = weight_ix(payer, key, f)[0]
+    else:
+        ix = Instruction(INC, bytes([4]), [a(key,'w'), a(prop), a(mark,'w'), a(p,'sw'), a(SYS)])
+    return ix
+
+
+def veto_ix(payer, f, key, op, target):
+    metas = [a(key,'w'), a(getkey(f,'output'))]
+    if op != 2:
+        metas.append(a(target,'w'))
+    if op == 0:
+        metas.append(a(payer.pubkey(),'w'))
+    return Instruction(INC, bytes([(11, 10, 8)[op]]), metas)
+
+
+def exercise(op, passed, profile=None):
+    vm, payer = fresh_vm()
+    cfg = Keypair()
+    key = cfg.pubkey()
+    reward = public(95) if op == 0 else ASSETS[0]
+    target = addr(INC, b'inct', key, reward)
+    subject = (reward, target, Pubkey.default())[op]
+    f = action_fixture(vm, payer, subject)
+    if profile is not None:
+        gov = (profile / "governance_module.so").read_bytes()
+        check(gov == load("DecisionGov"), "unexpected profile producer")
+        check((profile / "incentives_module.so").read_bytes() == load("incentives_module"),
+              "unexpected profile consumer")
+        vm.add_program(getkey(f,'program'), gov)
+    value = 8000 if op == 2 else 500
+    extra = bytes([1]) + bytes(RPROG) if op == 0 else b''
+    commit(f, bytes([op]) + bytes(subject) + pack('<QQ', value, 20000) + extra)
+    setup_inc(vm, payer, cfg, f)
+    prop = getkey(f, 'output')
+    base_cfg = vm.get_account(key)
+    base_target = vm.get_account(target)
+    action = apply(vm, payer, f, key, op, target, reward)
+    decide(vm, payer, f, 7, passed)
+    if not passed:
+        check(vm.get_account(prop).data == bytes(144), 'FAIL wrote a receipt')
+        reject(vm, payer, action, 'Unpublished proposal refused by Incentives')
+        return
+    send(vm, payer, action, f'Applied action {op} through Percolator op {action.data[0]}')
+    reject(vm, payer, action, 'Repeated application refused')
+    data = read(vm, key, b'INCG', 208)
+    if op == 2:
+        check(unpack_from('<QQ', data, 168) == (value, 22) and unpack_from('<Q', data, 192)[0] == 7,
+              'rate schedule')
+    else:
+        t = read(vm, target, b'INCT', 168)
+        check(t[8:72] == bytes(key) + bytes(reward), 'target binding')
+        check(unpack_from('<4Q', t, 104) == (0 if op == 0 else 300, value, 22, 7), 'target schedule')
+        if op == 0:
+            check(t[4] == 1 and t[72:104] == bytes(RPROG), 'wrong reward kind or program')
+        check(unpack_from('<3Q', data, 184) == ((3,0,7500) if op == 0 else (2,0,7200)), 'reserve')
+    cancel = veto_ix(payer, f, key, op, target)
+    reject(vm, payer, cancel, 'No veto without a second successful decision')
+
+    for approve in (False, True):
+        bank, _ = fresh_vm()
+        for program, name in [(INC,'incentives_module'), (getkey(f,'program'),'DecisionGov'),
+                              (getkey(f,'squadsOwner'),'squads')]:
+            bank.add_program(program, load(name))
+        for account in [payer.pubkey(), key, prop, target, addr(INC,b'inca',key,prop)]:
+            original = vm.get_account(account)
+            if original is not None:
+                bank.set_account(account, original)
+        g = second_ballot(f)
+        decide(bank, payer, g, 8, approve)
+        if not approve:
+            check(bank.get_account(prop) == vm.get_account(prop), 'failed veto modified receipt')
+            reject(bank, payer, cancel, 'FAIL preserves pending action')
+            continue
+        send(bank, payer, cancel, f'Percolator veto op {cancel.data[0]}')
+        check(bank.get_account(key).data == base_cfg.data, 'veto did not restore config')
+        if op == 0:
+            check(not bank.get_balance(target), 'added target not retired')
+        else:
+            check(bank.get_account(target).data == base_target.data, 'veto did not restore target')
+        reject(bank, payer, cancel, 'Repeated veto refused')
+        reject(bank, payer, action, 'Vetoed proposal cannot apply again')
+        print(f'PASS  action {op}, proposal 8 vetoed proposal 7, pending state restored')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--profile', type=Path)
+    args = parser.parse_args()
+    for kind in (0, 1, 2):
+        for outcome in (False, True):
+            exercise(kind, outcome, args.profile)
+    print('PASS  all three governance actions and all three veto paths in local banks')

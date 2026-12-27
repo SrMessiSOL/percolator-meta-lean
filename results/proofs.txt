@@ -1,3 +1,41 @@
+'DecisionGov.publication_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.veto_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Accounting.balanced_split' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Accounting.plan_conserved' does not depend on any axioms
+'DecisionGov.Auction.wide_product_exact' depends on axioms: [propext]
+'DecisionGov.Auction.mul_div_checked' does not depend on any axioms
+'DecisionGov.Twap.ReusableTwapProgram.rotation_preserves_state' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'DecisionGov.Twap.eviction_conserves' depends on axioms: [propext]
+'DecisionGov.Controller.unlisted_rejected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Controller.unsigned_rejected' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Controller.published_deadline_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Controller.trade_fee_capped' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Controller.activation_binds_insurance' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.LegacyBallot.failed_cpi_rolls_back' does not depend on any axioms
+'DecisionGov.LegacyBallot.tied_support_rejected' depends on axioms: [propext]
+'DecisionGov.LegacyBallot.half_turnout_rejected' depends on axioms: [propext]
+'DecisionGov.PoolMath.burn_le_retired' depends on axioms: [propext, Quot.sound]
+'DecisionGov.LegacyVote.no_early_fallback' depends on axioms: [propext]
+'DecisionGov.LegacyVote.legacy_winner_restores_execution' depends on axioms: [propext]
+'DecisionGov.MetaWire.packed' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Rewards.no_overallocation' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Rewards.payment_conserved' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Setup.raw_supply_exact' depends on axioms: [propext]
+'DecisionGov.Setup.default_raw_units' does not depend on any axioms
+'DecisionGov.Setup.TWAP.init_requires_membership' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Setup.TWAP.init_requires_week' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Subledger.generation_roundtrip' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Subledger.delta_conservation' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Twap.Market0Surplus.budget_le_surplus' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Twap.Market0Insurance.handoff_protected' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Twap.Market0Insurance.profit_floor_monotone' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Twap.Market0Insurance.pull_protected' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Twap.State.execution_protected' depends on axioms: [propext, Quot.sound]
+'DecisionGov.V16.init_size' depends on axioms: [propext, Quot.sound]
+'DecisionGov.V16.fee_capture_count' depends on axioms: [propext]
+'DecisionGov.V16.rotate_signatures' does not depend on any axioms
 'DecisionGov.authorized_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
 'DecisionGov.rejected_cannot_publish' depends on axioms: [propext, Classical.choice, Quot.sound]
 'DecisionGov.cannot_publish_twice' depends on axioms: [propext, Classical.choice, Quot.sound]

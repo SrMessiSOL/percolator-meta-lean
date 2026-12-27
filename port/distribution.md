@@ -1,0 +1,30 @@
+# distribution
+
+[Inventory and definitions](../PORTING.md)
+
+Create and authenticate the original PDAs and run the Rust-layout SPL instructions.
+
+| Rust symbol | File | Evidence | Lean counterpart |
+|---|---|---|---|
+| [`config_seeds`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L84-L95) | src/lib.rs L84 | Model | [`DecisionGov.MetaWire.distributionSeeds`](../DecisionGov/MetaWire.lean#L89) |
+| [`proposal_seeds`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L97-L99) | src/lib.rs L97 | Model | [`DecisionGov.MetaWire.distributionProposalSeeds`](../DecisionGov/MetaWire.lean#L92) |
+| [`Config::deserialize`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L117-L135) | src/lib.rs L117 | Model | [`DecisionGov.MetaWire.deserialize`](../DecisionGov/MetaWire.lean#L70) |
+| [`Config::serialize`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L137-L149) | src/lib.rs L137 | Model | [`DecisionGov.MetaWire.serialize`](../DecisionGov/MetaWire.lean#L61) |
+| [`Config::is_sealed`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L151-L153) | src/lib.rs L151 | Model | [`DecisionGov.MetaWire.isSealed`](../DecisionGov/MetaWire.lean#L80) |
+| [`config_seed_version`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L162-L193) | src/lib.rs L162 | Part | [`DecisionGov.LegacyDistribution.configSeedVersion`](../DecisionGov/LegacyDistribution.lean#L180) |
+| [`invoke_config_signed`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L195-L225) | src/lib.rs L195 | Part | [`DecisionGov.LegacyDistribution.invokeConfigSigned`](../DecisionGov/LegacyDistribution.lean#L189) |
+| [`ProposalHeader::deserialize`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L242-L259) | src/lib.rs L242 | Model | [`DecisionGov.MetaWire.deserialize`](../DecisionGov/MetaWire.lean#L70) |
+| [`ProposalHeader::serialize`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L261-L271) | src/lib.rs L261 | Model | [`DecisionGov.MetaWire.serialize`](../DecisionGov/MetaWire.lean#L61) |
+| [`entry_offset`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L274-L276) | src/lib.rs L274 | Compared | [`DecisionGov.MetaWire.entryOffset`](../DecisionGov/MetaWire.lean#L86) |
+| [`process_instruction`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L282-L299) | src/lib.rs L282 | Part | [`DecisionGov.LegacyDistribution.processInstruction`](../DecisionGov/LegacyDistribution.lean#L220) |
+| [`take_u64`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L301-L308) | src/lib.rs L301 | Model | [`DecisionGov.MetaWire.takeU64`](../DecisionGov/MetaWire.lean#L21) |
+| [`take_u32`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L309-L316) | src/lib.rs L309 | Model | [`DecisionGov.MetaWire.takeU32`](../DecisionGov/MetaWire.lean#L24) |
+| [`token_balance`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L318-L327) | src/lib.rs L318 | Part | [`DecisionGov.MetaWire.tokenBalance`](../DecisionGov/MetaWire.lean#L132) |
+| [`validate_recipient_token_destination`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L329-L345) | src/lib.rs L329 | Part | [`DecisionGov.MetaWire.validateRecipientTokenDestination`](../DecisionGov/MetaWire.lean#L137) |
+| [`create_pda_robust`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L353-L380) | src/lib.rs L353 | Part | [`DecisionGov.LegacyDistribution.createPdaRobust`](../DecisionGov/LegacyDistribution.lean#L203) |
+| [`init_config`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L384-L489) | src/lib.rs L384 | Part | [`DecisionGov.LegacyDistribution.initConfig`](../DecisionGov/LegacyDistribution.lean#L85) |
+| [`create_proposal`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L493-L568) | src/lib.rs L493 | Part | [`DecisionGov.LegacyDistribution.createProposal`](../DecisionGov/LegacyDistribution.lean#L98) |
+| [`append_entries`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L572-L637) | src/lib.rs L572 | Part | [`DecisionGov.LegacyDistribution.appendEntries`](../DecisionGov/LegacyDistribution.lean#L112) |
+| [`seal_winner`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L640-L680) | src/lib.rs L640 | Part | [`DecisionGov.LegacyDistribution.sealWinner`](../DecisionGov/LegacyDistribution.lean#L128) |
+| [`claim`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L684-L758) | src/lib.rs L684 | Part | [`DecisionGov.LegacyDistribution.claim`](../DecisionGov/LegacyDistribution.lean#L139) |
+| [`burn_unclaimed`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L761-L816) | src/lib.rs L761 | Part | [`DecisionGov.LegacyDistribution.burnUnclaimed`](../DecisionGov/LegacyDistribution.lean#L157) |

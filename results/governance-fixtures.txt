@@ -1,0 +1,1 @@
+PASS  add, rate, veto and 16 rejected inputs with unchanged receipts

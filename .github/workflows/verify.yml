@@ -45,6 +45,19 @@ jobs:
           node scripts/compile.mjs --escrow
           git diff --exit-code -- build/DecisionGov.so build/GenesisEscrow.so
 
+      - name: Compare pinned Rust functions and check the original Lean consumer
+        run: |
+          python -m pip install --only-binary=:all: tree-sitter==0.25.2 tree-sitter-rust==0.24.0
+          git init -q build/original
+          git -C build/original fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-meta.git d1a147cc36d3302fc2115d77a8adae7b4fa87241
+          git -C build/original checkout --quiet --detach FETCH_HEAD
+          python -Bs scripts/parity.py build/original --check
+          python -Bs scripts/differential.py build/original
+          git init -q build/upstream
+          git -C build/upstream fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git 8504f03c9fceba94c1f2bf6dcb0d2b74b3236329
+          git -C build/upstream checkout --quiet --detach FETCH_HEAD
+          node scripts/select-governance.mjs build/upstream
+
       - name: Rebuild and test the Genesis explorer
         run: |
           node scripts/explorer.mjs
@@ -54,4 +67,6 @@ jobs:
         run: python -Bs scripts/fixtures.py --download
 
       - name: Run Lean and Percolator integration tests
-        run: python -Bs scripts/verify.py --with-lean --with-percolator
+        run: |
+          python -Bs scripts/verify.py --with-lean --with-percolator
+          python -Bs scripts/governance.py --profile build/decision-profile

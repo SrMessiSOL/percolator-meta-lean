@@ -25,4 +25,15 @@ for(const name of ['realm','passed','actionKind','targetKey','proposalId','votin
 assert.ok(apply.includes('IncentiveConfig.q.govProgram cfg'))
 assert.ok(apply.includes('GovProposal.q.actionKind prop) == 1'))
 assert.ok(apply.includes('GovProposal.q.passed prop) == 1'))
-console.log('PASS  upstream '+rev+' / 12 GovProposal fields, 144 bytes, tag, weight consumer reads')
+for (const [name, kind] of [['AddTarget',0],['ApplyWeight',1],['ApplyRate',2]]) {
+  const consumer=read('Incentives/Impl/'+name)
+  for (const field of ['realm','proposalId','votingEndSlot','newValue'])
+    assert.ok(consumer.includes('GovProposal.q.'+field+' prop'),name+' '+field)
+  assert.ok(consumer.includes('IncentiveConfig.q.govProgram cfg'))
+  assert.ok(consumer.includes('GovProposal.q.actionKind prop) == '+kind))
+  assert.ok(consumer.includes('GovProposal.q.passed prop) == 1'))
+  assert.ok(spec.includes('GovProposal.q.actionKind prop) == '+kind))
+}
+assert.equal(spec.split('GovProposal.q.passed prop) == 2').length-1,3)
+assert.match(read('GovernanceModule'),/def entrypoint \(input : Ptr\) \(s : SvmState\) : UInt64 × SvmState/)
+console.log('PASS  upstream '+rev+' / 12 GovProposal fields, 144 bytes, 3 actions, 3 veto consumers')

@@ -14,7 +14,7 @@ from solders.transaction_metadata import FailedTransactionMetadata
 from replay_sbf import ROOT, PROPOSAL, read_fixture, check
 
 DIGEST = {
-    'DecisionGov': 'b083ab5f8a6d077789d8560b59d6bb6f73ae2cb77306682d5bb391df1cf44103',
+    'DecisionGov': '1f03a788fe06ad102c9d5923ed0bbe62f1e7751defba2783445bf3a7cdb2aa6d',
     'squads': 'dec8d3e0fae58c7c8f2416e5f67c25e673f047afd6dd2bba4a47e0b29a01d34c',
     'futarchy': '085fd650747e7c1a0dc15f3d455f60edf165ed08faab744b2b99efe99960497a',
     'incentives_module': 'f2673806f4453375fffeb4320de7bd0bf233f88a46b91967ab9697278054214e'
@@ -129,10 +129,19 @@ def execute(vm,payer,f,ms,executor,refuse=False,require_cpi=True):
         return
     out=vm.get_account(p)
     check(out.owner==adapter and len(out.data)==144,'wrong receipt account')
-    check(PROPOSAL.unpack(out.data)==(b'GVRP',1,1,0,0,f['dao'],7,f['target'],bytes(32),
-          500,vm.get_clock().slot,0,0),'unexpected publication')
+    payload=f['ixData']
+    op=payload[0]
+    if op==3:
+        old=before[-1].data
+        check(old[4]==1 and out.data==old[:4]+bytes([2])+old[5:],'veto changed more than status')
+    else:
+        kind,receipt=(payload[49],payload[50:]) if op==0 else (0,bytes(32))
+        value=unpack_from('<Q',payload,33)[0]
+        check(PROPOSAL.unpack(out.data)==(b'GVRP',1,op,kind,0,f['dao'],7,payload[1:33],receipt,
+              value,vm.get_clock().slot,0,0),'unexpected publication')
     check(vm.get_account(s).data[48]==5,'Squads status did not become Executed')
-    print('PASS  Squads Approved -> Executed, 144-byte proposal #7, 500 bps, slot',vm.get_clock().slot)
+    print('PASS  Squads Approved -> Executed, decision', '#8' if op==3 else '#7',
+          '144-byte receipt #7, action',op,'slot',vm.get_clock().slot)
 
 def squads_only(*,squads_loader=load):
     vm,payer=fresh_vm()
@@ -152,24 +161,25 @@ def squads_only(*,squads_loader=load):
     execute(vm,payer,f,ms,executor,refuse=True,require_cpi=False)
 
 def create_vote(vm,payer,f,executor):
-    """Start from a two-member DAO multisig and create transaction 42 and the proposal."""
+    """Start from a two-member DAO multisig and create the vault transaction and proposal."""
     dao=f['dao']
     owner=getkey(f,'squadsOwner')
     ms,bump=Pubkey.find_program_address([b'multisig',b'multisig',dao],owner)
     members=b''.join(sorted([dao+b'\x06',bytes(executor.pubkey())+b'\x05']))
-    msdata=sha256(b'account:Multisig').digest()[:8]+dao+dao+pack('<HIQQBBI',1,0,41,0,0,bump,2)+members+bytes(32)
+    index=unpack_from('<Q',f['transactionData'],72)[0]
+    msdata=sha256(b'account:Multisig').digest()[:8]+dao+dao+pack('<HIQQBBI',1,0,index-1,0,0,bump,2)+members+bytes(32)
     vm.set_account(ms,Account(9_000_000,msdata,owner))
     vm.set_account(getkey(f,'vault'),Account(9_000_000,b'',SYS))
     t,s=getkey(f,'transaction'),getkey(f,'squads')
     keys=b''.join(f[k] for k in ['vault','ephemeral','output','program','futarchy','squads','transaction'])
-    msg=bytes([2,1,1,7])+keys+bytes([1,3,6,0,1,4,5,6,2])+pack('<H',49)+f['ixData']+bytes(1)
+    msg=bytes([2,1,1,7])+keys+bytes([1,3,6,0,1,4,5,6,2])+pack('<H',len(f['ixData']))+f['ixData']+bytes(1)
     data=sha256(b'global:vault_transaction_create').digest()[:8]+pack('<BBI',0,1,len(msg))+msg+bytes(1)
     signers=[a(executor.pubkey(),'s'),a(payer.pubkey(),'sw'),a(SYS)]
     send(vm,payer,Instruction(owner,data,[a(ms,'w'),a(t,'w'),*signers]),'Squads creates vault transaction',executor)
     expected=bytearray(f['transactionData'])
     expected[40:72]=bytes(executor.pubkey())
-    check(vm.get_account(t).data==bytes(expected),'stored transaction differs from 391-byte fixture')
-    data=sha256(b'global:proposal_create').digest()[:8]+pack('<QB',42,0)
+    check(vm.get_account(t).data==bytes(expected),'stored transaction differs from committed message')
+    data=sha256(b'global:proposal_create').digest()[:8]+pack('<QB',index,0)
     send(vm,payer,Instruction(owner,data,[a(ms),a(s,'w'),*signers]),'Squads creates active proposal',executor)
     check(vm.get_account(s).data[48]==1,'Squads proposal not active')
     return ms
@@ -208,7 +218,8 @@ def setup_inc(vm,payer,cfg,f):
         check(t[8:72]==bytes(key)+bytes(asset) and unpack_from('<4Q',t,104)==(w,0,0,0),'bad target init')
     c=read(vm,key,b'INCG',208)
     check(unpack_from('<3Q',c,128)==(100,10000,2) and unpack_from('<3Q',c,184)==(2,0,7000),'bad schedule')
-    check(bytes(addr(INC,b'inct',key,ASSETS[0]))==f['target'],'unregistered target')
+    if f['ixData'][0]==1:
+        check(bytes(addr(INC,b'inct',key,ASSETS[0]))==f['target'],'unregistered target')
 
 def weight_ix(payer,config,f,alternate=False):
     proposal=getkey(f,'output')

@@ -33,8 +33,13 @@ if __name__=='__main__':
         verify('proofs',['lean','-DwarningAsError=true','Proofs.lean'])
         verify('replay',['lean','-DwarningAsError=true','--run','Run.lean'])
         verify('first-deposit',['lean','-DwarningAsError=true','--run','GenesisDemo.lean'])
-        for suite in ('DistributionTests', 'ElectionTests', 'StrategyTests', 'InsuranceTests', 'ReceiptTests', 'NoWinnerTests'):
+        for suite in ('DistributionTests', 'ElectionTests', 'StrategyTests', 'InsuranceTests', 'ReceiptTests',
+                      'NoWinnerTests', 'MetaWireTests', 'LegacyDistributionTests', 'LegacyVoteTests',
+                      'LegacyBallotTests', 'PoolMathTests', 'AccountWireTests',
+                      'SetupTests', 'ControllerTests', 'AccountingTests',
+                      'SubledgerTests', 'RewardTests', 'TwapTests', 'V16Tests', 'BidBookTests', 'AuctionTests'):
             verify(suite,['lean','-DwarningAsError=true',suite+'.lean'])
+        verify('governance-fixtures',['lean','-DwarningAsError=true','--run','GovernanceTests.lean'])
         verify('genesis-election',['lean','-DwarningAsError=true','--run','GenesisElectionDemo.lean'])
         trace = ROOT/'build'/'genesis-trace.json'
         verify('distribution-spl',[sys.executable,'-Bs','scripts/distribution_spl.py',str(trace)])
@@ -56,3 +61,4 @@ if __name__=='__main__':
                                     '--insured','--devnet-snapshot'])
     if args.with_percolator:
         verify('signed-percolator',[sys.executable,'-Bs','scripts/bridge.py','--through','percolator'])
+        verify('governance',[sys.executable,'-Bs','scripts/governance.py'])

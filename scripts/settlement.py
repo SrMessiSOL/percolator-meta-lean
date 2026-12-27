@@ -58,7 +58,7 @@ def pool(twap):
 
 
 def _launch(vm, payer, fut, dao, prop, squad, question, base, bv, qv, pbm, pq, fb, fq,
-            pba, pqa, fba, fqa, fe, token):
+            pba, pqa, fba, fqa, fe, token, number):
     """Real initialize, stake and launch instructions. Threshold tests use one transaction each."""
     system = Pubkey.default()
     associated = Pubkey.from_string("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL")
@@ -85,7 +85,7 @@ def _launch(vm, payer, fut, dao, prop, squad, question, base, bv, qv, pbm, pq, f
     call("initialize_proposal", [(prop, "w"), (squad, ""), (dao, "w"), (question, ""),
                                   (qv, ""), (bv, ""), (pk, "s"), (pk, "sw"), (system, "")])
     draft = vm.get_account(prop).data
-    require(draft[52:61] == bytes(9) and unpack_from("<I", draft, 8)[0] == 7, "wrong draft")
+    require(draft[52:61] == bytes(9) and unpack_from("<I", draft, 8)[0] == number, "wrong draft")
     staker = Keypair()
     who = staker.pubkey()
     src = token(who, base, STAKE)
@@ -126,7 +126,7 @@ def _launch(vm, payer, fut, dao, prop, squad, question, base, bv, qv, pbm, pq, f
 
 
 def settle(vm: LiteSVM, fixture: dict[str, bytes], executor: Pubkey,
-           payer: Keypair, passed: bool, *, run_launch=False, provide=None, run_trades=False):
+           payer: Keypair, passed: bool, *, run_launch=False, provide=None, run_trades=False, number=7):
     """Use a fresh bank with an active Squads proposal and its multisig.
 
     run_launch=True expects an unused Futarchy proposal address. Pass
@@ -210,11 +210,11 @@ def settle(vm: LiteSVM, fixture: dict[str, bytes], executor: Pubkey,
         spot = (u128(0) + pack("<qq", START, START) + u128(PRICE) + u128(PRICE)
                 + u128(PRICE // 50) + u128(PRICE) + pack("<I4Q", 0, amount, amount, 0, 0))
         amm = bytes(1) + spot + u128(amount * 10**9) + pairs
-        count = 6
+        count = number - 1
         policy = pack("<IQQQQB", 0, RESERVE, RESERVE, STAKE, 20, 0) + bytes(264)
     else:
         amm = bytes([1]) + pool(PRICE) + pool(pass_twap) + pool(PRICE) + u128(2 * RESERVE) + pairs
-        count = 7
+        count = number
         policy = pack("<IQQQQB", 0, 1, 1, 1, 20, 0)
     dao_data = (disc("account:Dao") + amm + pack("<Q32sB", 1, creator, db)
                 + bytes(m) + bytes(vault) + bytes(base) + bytes(quote) + pack("<IHI", count, 300, DURATION)
@@ -234,7 +234,7 @@ def settle(vm: LiteSVM, fixture: dict[str, bytes], executor: Pubkey,
             position = provide(vm, payer, fut, dao, base, quote, ba, qa, 2 * RESERVE)
             lp_before = vm.get_account(position)
         _launch(vm, payer, fut, dao, prop, squad, question, base, bv, qv, pbm, pq, fb, fq,
-                pba, pqa, fba, fqa, fe, token)
+                pba, pqa, fba, fqa, fe, token, number)
         pending = vm.get_account(prop).data
         require(pending[53:117] == bytes(bv) + bytes(qv)
                 and pending[117:150] == bytes(dao) + bytes([pb])
@@ -252,7 +252,7 @@ def settle(vm: LiteSVM, fixture: dict[str, bytes], executor: Pubkey,
             vm.set_account(dao, Account(live.lamports, bytes(updated), fut, False, live.rent_epoch))
             set_time(12_000, NOW)
     else:
-        pending = (disc("account:Proposal") + pack("<I32sqB", 7, bytes(executor), START, 1)
+        pending = (disc("account:Proposal") + pack("<I32sqB", number, bytes(executor), START, 1)
                    + bytes(bv) + bytes(qv) + bytes(dao) + bytes([pb]) + bytes(question)
                    + pack("<I", DURATION) + bytes(squad) + bytes(pbm) + bytes(pq)
                    + bytes(fb) + bytes(fq) + bytes(8))

@@ -1,0 +1,144 @@
+"""Compile selected unmodified Rust functions from the pinned sources and compare Lean stdout."""
+from difflib import unified_diff
+import os
+import re
+from pathlib import Path
+from subprocess import check_output, run
+import sys
+
+from parity import PIN, ROOT, COMPARE, source_functions
+
+repo = Path(sys.argv[1]).resolve()
+wanted = {
+    'market-controller/src/lib.rs': ['admin_tag_allowed'],
+    'percolator-accounting/src/lib.rs': ['balanced_insurance_domains'],
+    'genesis-vote/src/lib.rs': ['vote_weight'],
+    'distribution/src/lib.rs': ['entry_offset'],
+    'setup/src/lib.rs': ['raw_supply'],
+    'subledger/src/lib.rs': sorted(COMPARE["subledger"]),
+    'twap-program/src/lib.rs': sorted(COMPARE["twap-program"]),
+    'residual-distributor/src/lib.rs': ['points_to_amount', 'trader_live_cap', 'floor_log2'],
+    'twap/src/math.rs': ['floor_log2', 'log_time_weight', 'mul_div_floor'],
+    'twap/src/surplus.rs': ['apply_reversal', 'compare_fraction', 'compare_bid_quality'],
+}
+parts = {}
+for path, start, end, name, testing in source_functions(repo):
+    if testing or name not in wanted.get(path, ()):
+        continue
+    lines = (repo/path).read_text(encoding='utf-8').splitlines()
+    body = '\n'.join(lines[start-1:end])
+    parts[path, name] = body
+
+if set(parts) != {(path, fn) for path, fs in wanted.items() for fn in fs}:
+    raise ValueError("Rust reference function missing")
+if {(path.split('/')[0], fn) for path, fn in parts} != {(c, fn) for c, names in COMPARE.items() for fn in names}:
+    raise ValueError("Reference list disagrees with the inventory")
+
+# Compile the selected function bodies in isolation with the pinned integer
+# constants. Compare error vs success, not specific ProgramError discriminants.
+sublib = (repo/'subledger/src/lib.rs').read_text(encoding="utf8")
+constants = re.findall(r"^const (?:POOL_SIZE\w*|POSITION_SIZE\w*|POLICY_PRINCIPAL|POLICY_WITH_SURPLUS|U40_MAX|SHARE_GENERATION_BITS|SHARE_GENERATION_MASK|VIRTUAL_SHARE_SCALE_LIMIT|VIRTUAL_SHARES): [^;]+;", sublib, re.MULTILINE)
+preamble = "\n".join(constants) + """
+use std::cmp::Ordering;
+enum SurplusError { InvalidBid, ArithmeticOverflow }
+struct RankableBid { index:usize, remaining_coin:Amount, remaining_usdc:Amount }
+fn order(result:Result<Ordering,SurplusError>) -> String {
+    result.map_or("-".to_string(),|v|format!("{:?}",v))
+}
+type Amount = u128;
+type Slot = u64;
+const PROPOSAL_HEADER: usize = 104;
+const ENTRY_SIZE: usize = 40;
+#[derive(Debug)]
+enum ProgramError { InvalidAccountData, InvalidInstructionData, InvalidArgument, ArithmeticOverflow }
+type ProgramResult = Result<(),ProgramError>;
+fn pair<T:std::fmt::Display>(x:Option<(T,T)>) -> String {
+    x.map_or("-".to_string(),|(a,b)|format!("{},{}",a,b))
+}
+fn opt64(x:Option<u64>) -> String { opt(x.map(u128::from)) }
+"""
+for path, names in wanted.items():
+    code = '\n'.join(parts[path, name] for name in names)
+    if path == 'twap/src/math.rs':
+        code = 'mod twap { use super::{Amount,Slot};\n' + code + '\n}'
+    if path == 'twap-program/src/lib.rs':
+        code = 'mod auction { use super::{opt,pair,ProgramError};\n' + code + """
+pub fn emit(t:u128,b:u128,d:u128) {
+    let x=b as u64 as u128;
+    let y=d as u64 as u128;
+    println!("{:?} {:?} {} {}",cmp_bid(t,x,y,t),cmp_rate(t,b,d,t),
+             pair(Some(wide_product(b,d))),opt(mul_div_floor(t,b,d).ok()));
+}
+}
+"""
+    preamble += code + '\n'
+source = preamble + """
+fn opt(x: Option<u128>) -> String { x.map_or("-".to_string(), |v|v.to_string()) }
+fn main() {
+    for t in 0..=255 { println!("{}", admin_tag_allowed(t)); }
+    for n in 0..=300 {
+        println!("{} {}",supported_pool_size(n),supported_position_size(n));
+    }
+    for a in [0u64,1,2,19,20,(1<<20)-1,1<<20,1<<39,(1<<40)-1,1<<40,u64::MAX] {
+        let mut bytes = [0;5];
+        let ok = encode_u40(a,&mut bytes).is_ok();
+        let encoded = bytes.iter().map(|v|v.to_string()).collect::<Vec<_>>().join(",");
+        println!("{} {} {} {} {}",ok,encoded,decode_u40(&bytes),pair(share_generation_parts(a).ok()),
+                 opt(insurance_virtual_shares(a).ok()));
+        for b in [0u128,1,3,1<<19,1<<20,1<<63,1<<64,1<<127,u128::MAX] {
+            let s=b as u64;
+            let t=a as u128;
+            let v=if s==0{0}else{1_000_000};
+            println!("{} {} {} {} {}",opt64(encode_share_generation(a,s).ok()),
+                opt(mint_shares(a,b,s).ok()),opt(mint_shares_with_virtual_offset(a,b,s,v).ok()),
+                opt64(redeem_shares(t,s,b).ok()),opt64(redeem_shares_with_virtual_offset(t,s,b,v).ok()));
+            println!("{} {} {} {}",opt(rate_safe_pool_share_burn(t,s,a,b).ok()),
+                opt(rate_safe_pool_share_burn_with_virtual_offset(t,s,a,b,v).ok()),
+                require_bounded_share_rounding(a,t,b,s).is_ok(),
+                require_bounded_share_rounding_with_virtual_offset(a,t,b,s,v).is_ok());
+            for pol in [0,1] {
+                println!("{} {}",opt64(payout(pol,s,a,s/2).ok()),
+                         opt(pool_total_shares_after_exit(pol,a,s,b,t).ok()));
+            }
+            for d in [0u128,1,2,37,1<<63,1<<127,u128::MAX] {
+                let carry=if d==0{None}else{Some(add_mod(t%d,b%d,d))};
+                println!("{} {} {} {} {}",pair(carry),opt64(mul_div_floor(a,s,d as u64)),
+                    pair(wide_mul_div_rem(t,b,d)),opt(wide_mul_div_floor(t,b,d)),opt(wide_mul_div_ceil(t,b,d)));
+                auction::emit(t,b,d);
+                let left = RankableBid{index:0,remaining_coin:t,remaining_usdc:b};
+                let right = RankableBid{index:1,remaining_coin:d,remaining_usdc:t};
+                let reversed = apply_reversal(left.index.cmp(&right.index), b%2==0);
+                println!("{:?} {} {}",reversed,order(compare_fraction(t,b,d,t)),
+                         order(compare_bid_quality(left,right)));
+            }
+        }
+    }
+    let values = [0,1,2,3,7,8,9999,10000,42_000_000,1<<63,u64::MAX];
+    for a in values {
+        println!("{} {} {} {}", vote_weight(a),entry_offset(a as u32),floor_log2(a),twap::floor_log2(a));
+        for d in 0..=19 {
+            if a.checked_mul(10u64.pow(d)).is_some() { println!("{}",raw_supply(a,d as u8)); }
+        }
+        for b in [0,1,3,10000,u64::MAX as u128,1<<127,u128::MAX] {
+            let [long,short]=balanced_insurance_domains(b);
+            println!("{} {} {}", long, short, opt(twap::log_time_weight(a,b)));
+            for c in [0,1,2,10000,1<<127,u128::MAX] {
+                println!("{} {} {}",points_to_amount(a,b,c),trader_live_cap(b,c,a as u128,b/2),
+                    opt(twap::mul_div_floor(a as u128,b,c)));
+            }
+        }
+    }
+}
+"""
+out = ROOT/'build'/'differential'
+out.mkdir(exist_ok=True, parents=True)
+rs = out/'reference.rs'
+rs.write_text(source, encoding='utf-8')
+binary = out/('reference.exe' if os.name=='nt' else 'reference')
+run(['rustc','--edition=2021','-C','overflow-checks=yes',str(rs),'-o',str(binary)],check=True)
+rust = check_output([str(binary)],text=True).splitlines()
+lean = check_output(['lean','-DwarningAsError=true','--run','scripts/Differential.lean'],cwd=ROOT,
+                    env={**os.environ,'LEAN_PATH':str(ROOT/'build/test')},text=True).splitlines()
+if not rust or rust != lean:
+    raise SystemExit('\n'.join(list(unified_diff(rust,lean,'rust','lean'))[:24]))
+print(f"PASS  {len(parts)} Rust functions from {PIN}, {len(rust)} matching output rows")

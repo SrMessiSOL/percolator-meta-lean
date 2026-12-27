@@ -1,11 +1,11 @@
 Offline LiteSVM, sigverify OFF, synthetic signer flags, direct calls only. No Squads CPI, MetaDAO or Percolator execution.
-DecisionGov.so 7144 bytes, sha256=b083ab5f8a6d077789d8560b59d6bb6f73ae2cb77306682d5bb391df1cf44103
+DecisionGov.so 9480 bytes, sha256=1f03a788fe06ad102c9d5923ed0bbe62f1e7751defba2783445bf3a7cdb2aa6d
   GovProposal 144 bytes, id=7, weight=500 bps, slot=12000
-PASS  approved: published, 16037 CU
-PASS  repeat against published account: rejected (InstructionErrorFieldless.InvalidAccountData), 395 CU
-PASS  FAIL outcome: rejected (InstructionErrorFieldless.InvalidAccountData), 390 CU
-PASS  untrusted proposal owner: rejected (InstructionErrorFieldless.InvalidAccountData), 156 CU
-PASS  missing vault signer flag: rejected (InstructionErrorFieldless.MissingRequiredSignature), 102 CU
-PASS  missing ephemeral signer flag: rejected (InstructionErrorFieldless.MissingRequiredSignature), 105 CU
-PASS  weight differs from recorded action: rejected (InstructionErrorFieldless.InvalidAccountData), 720 CU
-PASS  deadline reached: rejected (InstructionErrorFieldless.InvalidAccountData), 399 CU
+PASS  approved: published, 16068 CU
+PASS  repeat against published account: rejected (InstructionErrorFieldless.InvalidAccountData), 411 CU
+PASS  FAIL outcome: rejected (InstructionErrorFieldless.InvalidAccountData), 406 CU
+PASS  untrusted proposal owner: rejected (InstructionErrorFieldless.InvalidAccountData), 167 CU
+PASS  missing vault signer flag: rejected (InstructionErrorFieldless.MissingRequiredSignature), 122 CU
+PASS  missing ephemeral signer flag: rejected (InstructionErrorFieldless.MissingRequiredSignature), 125 CU
+PASS  weight differs from recorded action: rejected (InstructionErrorFieldless.InvalidAccountData), 739 CU
+PASS  deadline reached: rejected (InstructionErrorFieldless.InvalidAccountData), 416 CU

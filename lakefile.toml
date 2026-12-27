@@ -1,5 +1,5 @@
 name = "decision-gov"
-version = "0.7.0"
+version = "0.8.0"
 defaultTargets = ["DecisionGov"]
 
 [[require]]
@@ -9,3 +9,7 @@ rev = "f2dc7945dbd2af8a30c18a4a1fa6e33911d49995"
 
 [[lean_lib]]
 name = "DecisionGov"
+
+[[lean_lib]]
+name = "Percolator"
+roots = ["Percolator.GovernanceModule"]

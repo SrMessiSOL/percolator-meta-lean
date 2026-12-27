@@ -8,6 +8,58 @@ import DecisionGov.Strategy
 import DecisionGov.Insurance
 import DecisionGov.Receipt
 import DecisionGov.NoWinner
+import DecisionGov.Accounting
+import DecisionGov.Subledger
+import DecisionGov.MetaWire
+import DecisionGov.Controller
+import DecisionGov.Setup
+import DecisionGov.Rewards
+import DecisionGov.Twap
+import DecisionGov.V16
+import DecisionGov.BidBook
+import DecisionGov.Auction
+import DecisionGov.LegacyVote
+import DecisionGov.LegacyBallot
+import DecisionGov.PoolMath
+import DecisionGov.AccountWire
+import DecisionGov.LegacyDistribution
+
+#print axioms DecisionGov.publication_fields
+#print axioms DecisionGov.veto_fields
+#print axioms DecisionGov.Accounting.balanced_split
+#print axioms DecisionGov.Accounting.plan_conserved
+#print axioms DecisionGov.Auction.wide_product_exact
+#print axioms DecisionGov.Auction.mul_div_checked
+#print axioms DecisionGov.Twap.ReusableTwapProgram.rotation_preserves_state
+#print axioms DecisionGov.Twap.eviction_conserves
+#print axioms DecisionGov.Controller.unlisted_rejected
+#print axioms DecisionGov.Controller.unsigned_rejected
+#print axioms DecisionGov.Controller.published_deadline_bound
+#print axioms DecisionGov.Controller.trade_fee_capped
+#print axioms DecisionGov.Controller.activation_binds_insurance
+#print axioms DecisionGov.LegacyBallot.failed_cpi_rolls_back
+#print axioms DecisionGov.LegacyBallot.tied_support_rejected
+#print axioms DecisionGov.LegacyBallot.half_turnout_rejected
+#print axioms DecisionGov.PoolMath.burn_le_retired
+#print axioms DecisionGov.LegacyVote.no_early_fallback
+#print axioms DecisionGov.LegacyVote.legacy_winner_restores_execution
+#print axioms DecisionGov.MetaWire.packed
+#print axioms DecisionGov.Rewards.no_overallocation
+#print axioms DecisionGov.Rewards.payment_conserved
+#print axioms DecisionGov.Setup.raw_supply_exact
+#print axioms DecisionGov.Setup.default_raw_units
+#print axioms DecisionGov.Setup.TWAP.init_requires_membership
+#print axioms DecisionGov.Setup.TWAP.init_requires_week
+#print axioms DecisionGov.Subledger.generation_roundtrip
+#print axioms DecisionGov.Subledger.delta_conservation
+#print axioms DecisionGov.Twap.Market0Surplus.budget_le_surplus
+#print axioms DecisionGov.Twap.Market0Insurance.handoff_protected
+#print axioms DecisionGov.Twap.Market0Insurance.profit_floor_monotone
+#print axioms DecisionGov.Twap.Market0Insurance.pull_protected
+#print axioms DecisionGov.Twap.State.execution_protected
+#print axioms DecisionGov.V16.init_size
+#print axioms DecisionGov.V16.fee_capture_count
+#print axioms DecisionGov.V16.rotate_signatures
 
 #print axioms DecisionGov.authorized_fields
 #print axioms DecisionGov.rejected_cannot_publish

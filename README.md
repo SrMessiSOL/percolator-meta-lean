@@ -1,11 +1,13 @@
 # Percolator Meta Lean
 
-Experimental governance for Percolator on Solana. This independent project has two paths.
+**v0.8.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
 
 - **New DAO.** [Genesis](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens MetaDAO decision markets in LiteSVM.
-- **Existing DAO.** MetaDAO decision markets authorize one change to Percolator incentives. [Integration tests](INTEGRATION.md) cover the compiled adapter, Squads and the Percolator incentive module.
+- **Existing DAO.** A MetaDAO decision can add an incentive target, change a target’s weight or change the mint rate. A later decision can veto a pending change. [Integration tests](INTEGRATION.md) cover all three actions and their veto paths in isolated LiteSVM banks.
 
-**Version 0.7 is a local prototype.** Insured Genesis now uses Percolator's full Core program. A ballot records nominal deposits into the [insurance pool](INSURANCE.md). A withdrawal pays the value of the receipt, which can fall to zero. All tokens and signers are disposable. No programs were deployed and no transaction was sent to a public network.
+Insured Genesis uses Percolator's full Core program. A ballot records nominal deposits into the [insurance pool](INSURANCE.md). A withdrawal pays the value of the receipt, which can fall to zero. All tokens and signers are disposable. No programs were deployed and no transaction was sent to a public network.
+
+The [porting inventory](PORTING.md) maps the pinned Rust sources to Lean and identifies missing coverage. The models include Genesis accounting, rewards, TWAP calculations, bid handling and instruction formats. Model coverage alone does not establish on-chain behavior.
 
 ### Trading after Genesis
 
@@ -17,7 +19,7 @@ We replayed the same eight signed swaps under two sets of rules. The first propo
 
 ### What is written in Lean?
 
-Both programs in this project, [GenesisEscrow](DecisionGov/Insured.lean) and [DecisionGov](DecisionGov/Adapter.lean), compile from Lean 4 to sBPF v3 with LeanSVM. The models, proofs and compiler entrypoints are Lean too. Node.js runs the builds, Python drives signed transactions in LiteSVM, and the local explorer uses HTML and JavaScript. MetaDAO, Squads and SPL Token run as external programs. The tests load the complete Lean Core and Insurance programs from the pinned Percolator revision. Only a subset of the available instructions is exercised.
+Both programs in this project, [GenesisEscrow](DecisionGov/Insured.lean) and [DecisionGov](Percolator/GovernanceModule.lean), compile from Lean 4 to sBPF v3 with LeanSVM. The models, proofs and compiler entrypoints are Lean too. Node.js runs the builds, Python drives signed transactions in LiteSVM, and the local explorer uses HTML and JavaScript. MetaDAO, Squads and SPL Token run as external programs. The tests load the complete Lean Core and Insurance programs from the pinned Percolator revision. Only a subset of the available instructions is exercised.
 
 The [verification workflow](.github/workflows/verify.yml) rebuilds both programs from Lean and compares the resulting binaries byte for byte to the committed files. The integration tests load separate pinned Percolator binaries and external fixtures. [Rebuild instructions](INSURANCE.md#reproduce) cover Core and Insurance. A separate [workflow](.github/workflows/rebuild-core.yml) rebuilds Core and checks it against Percolator’s manifest.
 
@@ -31,9 +33,17 @@ Read [the election rules](GENESIS.md), [program instructions and test assumption
 
 ## Existing DAO adapter
 
-Experimental adapter for **one action**. Let an existing MetaDAO v0.6.0 DAO decide how many basis points of an incentive budget to assign to a registered Percolator target. The adapter publishes a 144-byte `GovProposal` that the Percolator `ApplyWeight` instruction can read. It has no token transfers or minting instructions.
+The [local governance entrypoint](Percolator/GovernanceModule.lean) calls the [adapter](DecisionGov/Adapter.lean). It publishes a 144-byte `GVRP` proposal account for the pinned Incentives program. The adapter neither transfers nor mints tokens. A separate Incentives instruction applies each change or cancels it before activation.
 
-The signed tests use pinned third-party binaries in a local VM. See [verification results](results/summary.txt), [the example election](results/genesis-election.txt) and [the voluntary LP test](results/genesis-handoff.txt), where the same COIN mint reaches the decision markets.
+| Decision | Adapter opcode | Incentives apply | Incentives veto |
+|---|---:|---:|---:|
+| Add a target | 0 | 9 | 11 |
+| Change a target’s weight | 1 | 12 | 10 |
+| Change the mint rate | 2 | 4 | 8 |
+
+The decision profile replaces the governance producer only in a local four-ELF bundle. It preserves the proposal account format consumed by Incentives. It does not implement the original coin-voting instructions, patch the upstream checkout or migrate any deployed DAO. Each proposal 7 scenario runs in a fresh bank. Proposal 8 tests a veto in another bank populated with the pending state. See [the exact test boundaries and commands](INTEGRATION.md).
+
+For the separate Genesis path, see [the example election](results/genesis-election.txt) and [the voluntary LP test](results/genesis-handoff.txt), where the same COIN mint reaches the decision markets.
 
 ## Reproduce
 
@@ -51,15 +61,16 @@ The included `build/DecisionGov.so` is an experimental, non-certified LeanSVM bu
 
 With Python 3.13 and `solders==0.29.0` in an isolated environment, run `python -B scripts/replay_sbf.py` for the direct adapter test. That test alone disables signature verification in its local VM to supply synthetic signer flags. The separate signed integration in `scripts/bridge.py` enables signature verification and uses Squads to generate the vault and ephemeral signer privileges.
 
-The measured build is 7,144 bytes, with 851 instructions and a 176-byte maximum stack frame reported by the compiler. Its SHA-256 is `b083ab5f8a6d077789d8560b59d6bb6f73ae2cb77306682d5bb391df1cf44103`. The successful test used 16,037 CU in this fixture. The seven rejection cases also passed. These numbers cover one adapter call, exclude surrounding programs and depend on the account data. See `results/direct.txt` for the exact run.
+The v0.8.0 adapter is 9,480 bytes. The compiler reports 1,143 instructions and a 184-byte stack frame. Its SHA-256 is `1f03a788fe06ad102c9d5923ed0bbe62f1e7751defba2783445bf3a7cdb2aa6d`. The profile builder checks this digest and verifies the other three programs against the pinned upstream manifest.
 
 ### Independent checks
 
-- Run `node scripts/check-layout.mjs /path/to/percolator-lean` with the pinned commit present in Git. This compares the 12 fields, offsets, sizes and consumer reads with the original source.
+- Run `node scripts/check-layout.mjs /path/to/percolator-lean` with the pinned commit present in Git. This compares the 12 fields, offsets, sizes and consumer reads for all three actions and vetoes with the original source.
 - With `@solana/web3.js@1.98.4` available to Node, run `node scripts/fixture.cjs`. The exported `buildWeightAction` constructs the inner instruction and public addresses. The self-test compiles a v0 message and verifies the saved byte vectors. The surrounding Borsh fixtures are synthetic. The helper never signs or sends a transaction.
-- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to list the axioms of the 65 reported theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
+- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to inspect the axioms of the listed theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
+- See [the Rust comparison procedure](INTEGRATION.md#compare-the-rust-and-lean-models) to check the inventory and compare selected functions with the original Rust code.
 
-The validated example uses proposal 7 and Squads transaction 42. Publication at slot 12,000 emits a 500 bps weight for the configured target. In the consumer model, epoch 21 retains 300 bps and epoch 22 uses 500 bps. The example reserves 7,200 bps in total. These are test inputs only.
+The weight example uses proposal 7 and Squads transaction 42. Publication at slot 12,000 emits a 500 bps weight for the configured target. In the consumer model, epoch 21 retains 300 bps and epoch 22 uses 500 bps. The example reserves 7,200 bps in total. These are test inputs only.
 
 ## Genesis Lab
 
@@ -105,10 +116,11 @@ The first deposit requires at least 100,000 quote base units in this source vers
 ## Authorization and effects
 
 1. A new Percolator incentive configuration would bind `govProgram` to the adapter program and `govRealm` to the DAO address. The DAO can use its own governance token. The distributor retains its separate mint requirements. Existing configurations that trust another program do not switch automatically.
-2. The proposal fixes an output account, a registered incentive target, the new weight and an exclusive publication deadline in slots. The 144-byte output must already be allocated, have a positive balance, be owned by the adapter, and have a zero header. Use a fresh rent-exempt account per proposal.
+2. For a new action, the proposal fixes the output account, action parameters and an exclusive publication deadline in slots. The 144-byte output must already be allocated, have a positive balance, be owned by the adapter and have a zero header. Use a fresh rent-exempt account for each new action. A veto reuses the original account.
 3. MetaDAO runs the decision markets and computes the outcome. The adapter accepts the recorded `Passed` result only. It never accepts a price or an outcome supplied as instruction data. During the Squads CPI, the Squads proposal must still be `Approved`, with exactly one approval by that DAO. The transaction-specific ephemeral signer and vault zero must both sign.
-4. The adapter checks PDAs and the single instruction recorded in the Squads vault transaction. It writes one passed weight proposal. The proposal ID is the MetaDAO proposal number, distinct from the Squads transaction index. It uses the CPI slot as the start of the application window. It never treats a Unix timestamp as a Solana slot. The `snapshotSupply` and `yesVotes` fields are zero because this path uses decision markets.
-5. Percolator's existing op 12 is a **separate** instruction. It must be submitted before the application deadline with the correct target, configuration, payer and unused applied-proposal PDA. It has its own capacity, ordering and delayed-activation checks. Publication can succeed while application is refused. The adapter does not create that PDA or modify an incentive account. There is no adapter veto or proposal cleanup in this version.
+4. The adapter checks the derived addresses and the single instruction recorded in the Squads vault transaction. A new receipt records the MetaDAO proposal number, the voted action and the CPI slot as `votingEndSlot`. The proposal number differs from the Squads transaction index. The `snapshotSupply` and `yesVotes` fields are zero because this path uses decision markets.
+5. Incentives checks the receipt, the application deadline and the rules for that action. Rate and weight changes use an applied-proposal PDA. An added target serves as its own marker. Publication can succeed while application is refused.
+6. Adapter opcode 3 requires a later passed decision by the same DAO identifying the original receipt and proposal number. It changes only the receipt’s status from passed (1) to vetoed (2). The separate Incentives veto must still match a pending change and arrive before activation. The adapter does not close receipts.
 
 ## Wire format
 
@@ -120,17 +132,26 @@ The six account metas are ordered as follows.
 | 1 | E | Squads ephemeral signer 0 for T, signer |
 | 2 | F | MetaDAO proposal, 354 bytes, read only |
 | 3 | S | Squads proposal, read only |
-| 4 | T | Squads vault transaction, 391 bytes, read only |
-| 5 | P | Fresh adapter-owned proposal, writable |
+| 4 | T | Squads vault transaction, 424 bytes for an add, 391 otherwise, read only |
+| 5 | P | Adapter-owned proposal, writable, fresh for publication or existing for veto |
 
-Instruction data is exactly 49 bytes. Byte 0 is 1. Bytes 1–32 identify the **IncentiveTarget account**, bytes 33–40 hold the unsigned weight in basis points (0–10,000), and bytes 41–48 hold the first invalid publication slot. The integers are little-endian.
+The common instruction prefix occupies 49 bytes. Byte 0 selects the operation. Bytes 41–48 hold the first invalid slot for this call. Integers are unsigned and little-endian. New weights and rates range from 0 to 10,000 basis points.
+
+| Opcode | Bytes 1–32 | Bytes 33–40 | Total length |
+|---|---|---|---:|
+| 0 | Rewarded account key | Initial weight | 82 |
+| 1 | Registered `IncentiveTarget` account key | New weight | 49 |
+| 2 | All zero | New mint rate | 49 |
+| 3 | Original proposal account key | Original proposal number | 49 |
+
+Opcode 0 also carries the target kind (0–2) in byte 49 and the receipt program key in bytes 50–81.
 
 This profile accepts only the stored, direct Squads message with static keys `[V,E,P,adapter,F,S,T]`, two signers, one writable signer, one writable non-signer, one instruction at program index 3, account indexes `[0,1,4,5,6,2]`, one ephemeral signer, and no address lookups. The stored Borsh layout differs from the compact create-transaction instruction. Other layouts are deliberately out of scope.
 
 ## Test boundaries
 
-- `Adapter.lean` is the LeanSVM entrypoint. `Policy.lean` proves checks on the decision predicate. Those proofs do not establish the origin of arbitrary buffers or correctness of a compiled binary.
-- `Wire.lean` encodes and decodes the published format. `Schedule.lean` independently models the arithmetic and deadlines of the pinned consumer. The replay marker is modeled for one specific pair of config and proposal. This pure model runs independently of the optional integration with the compiled consumer.
+- `Percolator/GovernanceModule.lean` exposes the compiled entrypoint for `DecisionGov/Adapter.lean`. `Policy.lean` proves checks on the publication and veto predicates. Those proofs do not establish the origin of arbitrary buffers or correctness of a compiled binary.
+- `Wire.lean` encodes and decodes the published format. `Schedule.lean` independently models the arithmetic and deadlines for the weight example. The replay marker is modeled for one specific pair of config and proposal. This pure model runs independently of the integration with the compiled consumer.
 - `Replay.lean` passes serialized input through the entrypoint, compares the output byte-for-byte and exercises failure cases. The fixture emulates the state **during** the authorized call and assumes runtime-provided signer flags and ownership. It does not create a live proposal or settle markets.
 - `Bootstrap.lean` is a separate liquidity preflight. It halves actual spot reserves, checks stake and configured minima, and also requires both sides to be positive even when the configured minima are zero. Its shortfall is in raw units. It neither raises funds nor authorizes a Genesis handoff. Genesis allocations and voluntary contributions count only after liquidity reaches the pool. The insurance fund is never an input.
 
@@ -140,6 +161,7 @@ Before a live deployment, compare program identities and binaries, test the conf
 
 ## Source pins
 
+- [Percolator Meta Rust reference](https://github.com/aeyakovenko/percolator-meta/tree/d1a147cc36d3302fc2115d77a8adae7b4fa87241) and [porting inventory](PORTING.md)
 - [Percolator proposal layout](https://github.com/aeyakovenko/percolator-lean/blob/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/Percolator/Governance/Impl/Layout.lean) and [ApplyWeight](https://github.com/aeyakovenko/percolator-lean/blob/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/Percolator/Incentives/Impl/ApplyWeight.lean)
 - [LeanSVM](https://github.com/aeyakovenko/lean-svm/tree/f2dc7945dbd2af8a30c18a4a1fa6e33911d49995)
 - [MetaDAO v0.6.0](https://github.com/metaDAOproject/programs/tree/2671486a2ee34f11c7e55c0b2042c7185c7ed27f/programs/futarchy/src) · `FUTARELBfJfQ8RDGhg1wdhddq1odMAJUePHFuBYfUxKq`

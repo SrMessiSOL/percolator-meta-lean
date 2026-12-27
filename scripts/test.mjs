@@ -27,22 +27,23 @@ if(!existsSync(svm) && !process.argv[2]) {
 if (git(['rev-parse','HEAD'],true).trim()!==pin || git(['status','--porcelain','--untracked-files=no'],true).trim())
   throw Error('Expected clean, pinned lean-svm checkout')
 console.log('lean-svm '+pin)
-for(const d of ['LeanSVM','DecisionGov']) mkdirSync(resolve(build,d),{recursive:true})
+for(const d of ['LeanSVM','DecisionGov','Percolator']) mkdirSync(resolve(build,d),{recursive:true})
 for (const m of ['Types','Sha256','Keccak256','Blake3','Ed25519','Runtime','Input','CPI']) {
   const n='LeanSVM/'+m
   run('lean',['-o',resolve(build,n+'.olean'),n+'.lean'],svm)
   console.log('OK  '+n)
 }
-for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Strategy','Escrow','Insured','Insurance','Receipt','NoWinner','Adapter','Fixture','Replay','']) {
-  const n=m ? 'DecisionGov/'+m : 'DecisionGov'
+for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Strategy','Escrow','Insured','Insurance','Receipt','NoWinner','Adapter','Fixture','Replay','Accounting','Subledger','MetaWire','LegacyDistribution','LegacyVote','LegacyBallot','PoolMath','AccountWire','Controller','Setup','Rewards','Twap','V16','BidBook','Auction','Percolator/GovernanceModule','']) {
+  const n=m.includes('/') ? m : m ? 'DecisionGov/'+m : 'DecisionGov'
   run('lean',['-DwarningAsError=true','-o',resolve(build,n+'.olean'),n+'.lean'])
   console.log('OK  '+n)
 }
 run('lean',['-DwarningAsError=true','--run','Run.lean'])
 run('lean',['-DwarningAsError=true','--run','GenesisDemo.lean'])
-for(const suite of ['DistributionTests.lean','ElectionTests.lean','StrategyTests.lean','InsuranceTests.lean','ReceiptTests.lean','NoWinnerTests.lean']) {
+for(const suite of ['DistributionTests.lean','ElectionTests.lean','StrategyTests.lean','InsuranceTests.lean','ReceiptTests.lean','NoWinnerTests.lean','AccountingTests.lean','SubledgerTests.lean','MetaWireTests.lean','LegacyDistributionTests.lean','LegacyVoteTests.lean','LegacyBallotTests.lean','PoolMathTests.lean','AccountWireTests.lean','ControllerTests.lean','SetupTests.lean','RewardTests.lean','TwapTests.lean','V16Tests.lean','BidBookTests.lean','AuctionTests.lean']) {
   run('lean',['-DwarningAsError=true',suite])
   console.log('OK  '+suite)
 }
+run('lean',['-DwarningAsError=true','--run','GovernanceTests.lean'])
 run('lean',['-DwarningAsError=true','--run','GenesisElectionDemo.lean'])
 run('lean',['-DwarningAsError=true','Proofs.lean'])

@@ -1,0 +1,1 @@
+PASS  40 Rust functions from d1a147cc36d3302fc2115d77a8adae7b4fa87241, 3755 matching output rows

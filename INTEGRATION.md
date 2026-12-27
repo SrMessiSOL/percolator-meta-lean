@@ -1,6 +1,28 @@
-# DecisionGov 0.3 · Local integration evidence
+# DecisionGov v0.8.0 · Local integration evidence
 
-The same Lean adapter publishes one incentive-weight decision from a MetaDAO proposal. This build exercises three separate experiments and preserves their transcripts in `results/`. No RPC, deployed accounts, private wallet or real assets were used. No live binary equivalence or audit is claimed.
+DecisionGov translates passed MetaDAO v0.6.0 decisions into the 144-byte `GVRP` account that Percolator Incentives reads. The local experiments use LiteSVM, disposable keys and mock assets. They require no Solana RPC. No live deployment or audit is claimed.
+
+## What changes in the local governance profile?
+
+[Percolator/GovernanceModule.lean](Percolator/GovernanceModule.lean) exposes the pinned entrypoint signature and calls [DecisionGov.Adapter](DecisionGov/Adapter.lean). The standard non-certified LeanSVM build produces `build/DecisionGov.so` with 9,480 bytes, 1,143 instructions and a 184-byte stack frame. Its SHA-256 is `1f03a788fe06ad102c9d5923ed0bbe62f1e7751defba2783445bf3a7cdb2aa6d`.
+
+[select-governance.mjs](scripts/select-governance.mjs) checks the upstream proposal layout and creates a separate manifest in `build/decision-profile/`. It copies DecisionGov as `governance_module.so` alongside the original `incentives_module.so`, `insurance_module.so` and `percolator.so`. The latter three must match the pinned upstream sizes and hashes. The governance test checks the producer and consumer bytes and exercises those two programs with Squads and MetaDAO. The insurance and trading tests exercise Insurance and Core separately.
+
+Compatibility covers the proposal account format for the actions below. The adapter accepts an authenticated Squads call and does not implement the old coin-voting opcodes. The profile leaves the upstream repository and any live configuration untouched.
+
+## Which decisions reach Incentives?
+
+[governance.py](scripts/governance.py) tests each action and outcome in a separate bank. Proposal 7 uses Squads transaction 42. A failed proposal leaves the receipt blank and Incentives rejects application. A passed proposal publishes the receipt, then a separate transaction schedules the change for epoch 22. Duplicate application and a veto without a second successful decision are refused.
+
+| Proposal 7 | Apply instruction | Pending state | Incentives veto |
+|---|---|---|---|
+| Add target | 9 | Third target at 500 bps, reserve 7,500 bps | 11 closes the target and restores the reserve |
+| Set weight | 12 | 300 to 500 bps, reserve 7,200 bps | 10 clears the pending weight and restores the reserve |
+| Set mint rate | 4 | 8,000 bps | 8 clears the pending rate |
+
+Proposal 8 uses Squads transaction 43 and adapter opcode 3 to reference the original receipt and proposal number. Each veto outcome starts in a **fresh bank** with new test liquidity. The test copies the payer, pending Incentives configuration, receipt, target and application marker where present. It recreates the voting environment. This tests the same DAO identity across fixtures without simulating an uninterrupted DAO history.
+
+A failed veto leaves the receipt unchanged. A successful veto changes its status to 2. Incentives must then cancel the matching change before its activation epoch. The test checks restoration of the configuration, closure or restoration of the affected target, and rejection of a second veto or reapplication. The [wire reference](README.md#wire-format) distinguishes the two programs’ opcodes.
 
 ## Can a new DAO open its first decision?
 
@@ -21,7 +43,7 @@ The standalone first-deposit test observed the 100,000 raw quote floor. With a s
 
 These results do not determine when perpetual trading should open, whether Genesis generates surplus, or who can authorize spending it. No insurance balance enters the experiment.
 
-## Does a market outcome reach the adapter?
+## How does the weight example settle?
 
 The full market test uses a fresh in-memory bank for each outcome, signature validation enabled, with temporary locally generated payer, LP, executor, staker and trader keys. The transaction history cache is disabled so the programs themselves handle replays. The test clock and initial balances are simulated.
 
@@ -34,11 +56,11 @@ The full market test uses a fresh in-memory bank for each outcome, signature val
 
 `results/signed-markets.txt` reports each outcome. CU numbers describe individual local transactions, vary with account addresses and include the invocations within that transaction. The standalone adapter cost in `direct.txt` excludes Squads. The cost in the signed test includes the Squads instruction and the adapter CPI.
 
-The tests exercise one narrow use of governance. They do not implement the entire Percolator Meta design. The two-member multisig in the trading test is a fixture. The separate new-DAO test executes actual initialization. These experiments do not claim a single uninterrupted deployment from DAO creation onward.
+The two-member multisig in this weight test is a fixture. The separate new-DAO test executes actual initialization.
 
-## Did Percolator apply the published decision?
+## When does the weight take effect?
 
-Yes, in two independent runs with fresh local accounts. See [the signed run](results/signed-percolator.txt). The test configures the Percolator Incentives program to trust the adapter and the DAO as its realm. It creates a mint, initializes a distributor and registers two targets. The voted target is the PDA of the registered incentive account. The test uses the program's own instructions for these operations.
+The [signed weight test](results/signed-percolator.txt) uses two independent runs with fresh local accounts. It configures Incentives to trust the adapter and the DAO as its realm. It creates a mint, initializes a distributor and registers two targets. The voted target is the PDA of the registered incentive account. This test lets the pending change activate.
 
 | Step | Observed result |
 |---|---|
@@ -51,27 +73,49 @@ Yes, in two independent runs with fresh local accounts. See [the signed run](res
 
 The included `build/incentives_module.so` is 61,208 bytes. Its SHA-256 matches the pinned Percolator manifest, `f2673806f4453375fffeb4320de7bd0bf233f88a46b91967ab9697278054214e`. The emitter runs lowering, the normal spill checks, optimizer validation, register allocation validation, program refinement checks and ELF readback. It emits the instruction stream before the optional peephole pass, matching the upstream bytes. A local proof certificate was not generated.
 
-These transactions change the incentive weight only. They do not prove that the risk engine, fees, oracle or initial opening of a perpetual market are under governance.
+These tests cover incentive configuration. They do not establish governance of the risk engine, fees, oracle or market opening.
 
 ## Reproduce
 
-Use Python 3.13 with `solders==0.29.0` in an isolated environment. The adapter is provided in the archive. To fetch the three public test binaries from the exact [MetaDAO repository revision](https://github.com/metaDAOproject/programs/tree/2671486a2ee34f11c7e55c0b2042c7185c7ed27f), then verify their individual SHA-256 hashes and run the offline scenarios, use
+Use the repository root and the versions in [verify.yml](.github/workflows/verify.yml). The commands assume Python 3.13 in an isolated environment, Git, Node 22 and Lean 4.36.0. Start with the included binaries. Fetch the pinned [MetaDAO test fixtures](https://github.com/metaDAOproject/programs/tree/2671486a2ee34f11c7e55c0b2042c7185c7ed27f), prepare a local Percolator checkout and run the isolated profile.
 
 ```sh
-python -B scripts/fixtures.py --download
-python -B scripts/verify.py --with-percolator
+python -m pip install --only-binary=solders solders==0.29.0
+python -Bs scripts/fixtures.py --download
+git init -q build/upstream
+git -C build/upstream fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git 8504f03c9fceba94c1f2bf6dcb0d2b74b3236329
+git -C build/upstream checkout --quiet --detach FETCH_HEAD
+node scripts/select-governance.mjs build/upstream
+python -Bs scripts/governance.py --profile build/decision-profile
 ```
 
-Only the first command downloads files. Existing, mismatched files are refused. The pinned files are `tests/fixtures/squads_multisig.so`, `verifiable-builds/futarchy.so` and `verifiable-builds/conditional_vault.so`. Their repository provenance is verified. Whether each binary corresponds to the latest source revision, or a currently deployed program, is outside the test.
+The fixture loader refuses hash mismatches. Omit `--download` to verify existing fixtures offline. The pinned files are `tests/fixtures/squads_multisig.so`, `verifiable-builds/futarchy.so` and `verifiable-builds/conditional_vault.so`. These checks establish repository provenance only.
 
-For a full source rebuild with Lean 4.36.0, Git and Node, use the clean checkouts pinned in the README. The consumer recipe uses the upstream module as written and checks the resulting ELF against [programs.json](https://github.com/aeyakovenko/percolator-lean/blob/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/programs.json). The local compiler driver uses the normal validation gates and does not produce a formal build certificate.
+To rebuild both local programs and the original Incentives consumer, use a clean [LeanSVM checkout](https://github.com/aeyakovenko/lean-svm/tree/f2dc7945dbd2af8a30c18a4a1fa6e33911d49995). The consumer build checks the output against [programs.json](https://github.com/aeyakovenko/percolator-lean/blob/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/programs.json). The compiler cache lives under `build/test`. Use the same checkouts when resuming.
 
 ```sh
 node scripts/test.mjs /path/to/lean-svm
 node scripts/compile.mjs /path/to/lean-svm
-node scripts/check-layout.mjs /path/to/percolator-lean
-node scripts/incentives.cjs /path/to/percolator-lean /path/to/lean-svm
-python -B scripts/verify.py --with-lean --with-percolator
+node scripts/compile.mjs /path/to/lean-svm --escrow
+node scripts/incentives.cjs build/upstream /path/to/lean-svm
+node scripts/select-governance.mjs build/upstream
+python -Bs scripts/verify.py --with-lean --with-percolator
+python -Bs scripts/governance.py --profile build/decision-profile
 ```
 
-The module cache is local to `build/test`. Keep the same checkouts when resuming. The program hash is checked again before loading a consumer. The optional full test requires the exact 61,208-byte binary and refuses substitutes.
+See [Core and Insurance rebuild instructions](INSURANCE.md#reproduce) for the other two upstream binaries.
+
+## Compare the Rust and Lean models
+
+Run the Lean tests first to populate `build/test`. The comparison needs `rustc` with Rust 2021 support on the path. Use the clean [Rust reference](https://github.com/aeyakovenko/percolator-meta/tree/d1a147cc36d3302fc2115d77a8adae7b4fa87241) and parser versions from the verification workflow.
+
+```sh
+python -m pip install --only-binary=:all: tree-sitter==0.25.2 tree-sitter-rust==0.24.0
+git init -q build/original
+git -C build/original fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-meta.git d1a147cc36d3302fc2115d77a8adae7b4fa87241
+git -C build/original checkout --quiet --detach FETCH_HEAD
+python -Bs scripts/parity.py build/original --check
+python -Bs scripts/differential.py build/original
+```
+
+The first Python script checks the generated [porting inventory](PORTING.md) against the pinned source. The second compiles selected original Rust functions and compares their output with Lean on the same inputs. See [the recorded comparison](results/differential.txt). Matching those cases does not demonstrate equivalence of the full programs, their account validation or their execution on Solana.
