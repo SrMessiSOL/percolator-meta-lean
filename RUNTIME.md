@@ -1,10 +1,10 @@
 # Signed runtime tests
 
-The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 22 of 67 original instruction tags exercised in five separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
+The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 27 of 67 original instruction tags exercised in five separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. Testing a tag establishes coverage of the cases listed below. No deployment, RPC or user funds are needed.
 
 | Program | Original tag | Test evidence |
 |---|---|---|
-| Genesis Vote | 5, 6 | The [read-only assertions](#genesis-vote) check a specific proposal or a bootstrap deadline. Both banks retain the full input account contents. |
+| Genesis Vote | 0, 2, 3, 4, 5, 6, 7 | [All active instructions](#genesis-vote) run in the same ELF, including the two read-only assertions. |
 | Subledger | 6 | Both signers must authorize a position lock change. The test compares the entire account after success and after rejection. |
 | Subledger | 10, 11 | A pool with no remaining owner claims and a principal-backed pool have separate predicates. The program checks the canonical key and bump for all seven seed schemes. |
 | Subledger insurance | 3, 7 | Create a current 272-byte Genesis pool with an explicit schedule and transfer all three insurance and administration roles to its PDA. |
@@ -78,13 +78,13 @@ python -Bs scripts/market_v16.py --program build/v16/target/deploy/percolator_pr
 
 The TWAP count includes Squads replays and blocked execution after a failed vote. Some refusals occur before the inner instruction runs. These counts describe transaction outcomes, including repeated inputs. They do not increase the number of functions in the differential inventory. The tests exclude numeric error codes, transaction fees and compute units from the comparison.
 
-To reproduce after the preceding v16 build, use the clean Rust checkout from the [inventory](PORTING.md) as `build/original`. [prepare_reference.py](scripts/prepare_reference.py) copies the pinned sources into a new workspace, limits the members to the four programs and accounting, drops dev dependencies and replaces the original machine-local dependency URL with the same v16 revision. Cargo updates the engine lockfile copy for these members before building with the locked graph. Run only with binaries from a trusted build. The local harness reports their hashes and does not authenticate arbitrary files.
+To reproduce after the preceding v16 build, use the clean Rust checkout from the [inventory](PORTING.md) as `build/original`. [prepare_reference.py](scripts/prepare_reference.py) copies the pinned sources into a new workspace, limits the members to the five programs and accounting, drops dev dependencies and replaces the original machine-local dependency URL with the same v16 revision. Cargo updates the engine lockfile copy for these members before building with the locked graph. Run only with binaries from a trusted build. The local harness reports their hashes and does not authenticate arbitrary files.
 
 ```sh
 python -Bs scripts/prepare_reference.py build/original build/v16 build/rust-meta
 export CARGO_TARGET_DIR="$PWD/build/v16/target"
 cargo metadata --manifest-path build/rust-meta/Cargo.toml --format-version 1 > /dev/null
-for program in market-controller twap-program subledger genesis-vote; do
+for program in market-controller twap-program subledger genesis-vote distribution; do
   cargo build-sbf --manifest-path "build/rust-meta/$program/Cargo.toml" -- --locked
 done
 export LEAN_PATH="$PWD/build/test"
@@ -150,7 +150,18 @@ python -Bs scripts/twap_book_init.py "$CARGO_TARGET_DIR/deploy"
 
 ## Genesis Vote
 
-The [two Handler declarations](dispatch/DecisionGov/GenesisVote.lean) implement the original Rust read-only assertions. Tag 5 checks the proposal's execution byte and its binding to the configuration. Tag 6 accepts at or after the configured end slot and checks the subledger pool's key and owner. Consumers still need to check market resolution and balances separately.
+The [opcode table](dispatch/DecisionGov/GenesisVoteDispatch.lean) selects the seven instructions in the [Rust reference](port/genesis-vote.md). The Handler DSL defines account checks, reads, scalar computations and writes. [Shared code](dispatch/DecisionGov/GenesisCommon.lean) resolves duplicate account indices, derives PDAs and calls the DSL System helpers for rent, allocation and assignment.
+
+| Tag | Rust function | Lean path | Independent signed cases | What the replay checks |
+|---|---|---|---:|---|
+| 0 | `init_config` | [initConfig](dispatch/DecisionGov/GenesisCreate.lean) | 31 | Bind the mint, distribution authority and pool, check the schedule and create the config PDA. |
+| 2 | `register_proposal` | [registerProposal](dispatch/DecisionGov/GenesisCreate.lean) | 31 | Require the proposer, complete entries and full supply, then store the entry count and amount. |
+| 3 | `vote`, `retract_legacy_vote` | [vote](dispatch/DecisionGov/GenesisBallot.lean) | 102 | Back, refresh or retract, check principal and nonce, update both tallies and invoke SetVoteLock. Legacy unlock preserves the historical layout. |
+| 4 | `trigger` | [trigger](dispatch/DecisionGov/GenesisTrigger.lean) | 52 | Check the registered snapshot, schedule, strict quorum over live principal and strict majority over votes. Invoke Distribution to seal the winner. |
+| 5, 6 | `assert_executed`, `assert_bootstrap_ended` | [assertions](dispatch/DecisionGov/GenesisVote.lean) | 98 | Check execution of this proposal or the inclusive end slot and the bound pool. |
+| 7 | `retire_terminal_ballot` | [retireTerminalBallot](dispatch/DecisionGov/GenesisRetire.lean) | 59 | Require the pool signer, retire a live vote once, handle inactive ballots and permit refunds only after the fallback deadline. |
+
+The [creation](dispatch/DecisionGov/GenesisCreateProofs.lean), [ballot](dispatch/DecisionGov/GenesisBallotProofs.lean) and [terminal](dispatch/DecisionGov/GenesisTerminalProofs.lean) proofs check the Handler update bounds and account access rules. The scalar proofs cover principal and 128-bit weight conservation, strict majority arithmetic, the execution interval and the refund gate. These proofs do not cover the external CPI implementations or the compiler.
 
 The [Lean theorem](dispatch/DecisionGov/GenesisVoteProofs.lean) derives the corresponding condition for each successful opcode-table run under Agave bounds. It also proves unchanged account views and zero CPI calls. The outer guard checks the five config seeds, bump and proposal address. The variable-length PDA derivations, outer wrapper and compiled binary remain outside that theorem.
 
@@ -158,9 +169,12 @@ After building the Rust references above and the DSL programs below, run
 
 ```sh
 python -Bs scripts/genesis_assertions.py "$CARGO_TARGET_DIR/deploy"
+python -Bs scripts/genesis_lifecycle.py "$CARGO_TARGET_DIR/deploy"
 ```
 
-The [paired replay](results/genesis-assertions.txt) uses the same signed transaction in two isolated banks for every case. It covers 20 accepted and 78 rejected calls, including alternate PDAs, exact and extended account lengths, flag combinations and deadline boundaries. The Lean binary handles two of seven tags. Its size cannot be compared directly with the complete Rust binary.
+The [assertion replay](results/genesis-assertions.txt) covers 20 accepted and 78 rejected calls. The [lifecycle replay](results/genesis-lifecycle.txt) covers 275 isolated cases and 16 transactions across two continuous sequences, one sealed and one expired. Each pair uses the same signed transaction in isolated LiteSVM banks. The harness checks acceptance or rejection, account bytes and metadata, fees, rollback and the ordered CPI program IDs, instruction data and account lists. Error numbers, logs and compute usage can differ.
+
+Only Genesis Vote changes between banks. Distribution and Subledger run their pinned Rust binaries. Isolated retirement cases use a test pool signer. Both sequences also invoke retirement from Rust Subledger with the canonical pool PDA. They start with a resolved, empty market and fully impaired insurance, so the terminal withdrawal pays zero. These sequences do not exercise a positive payout or establish equivalence for every input.
 
 ## Dispatch compatibility
 
@@ -179,7 +193,7 @@ python -Bs scripts/governance_scope.py build/dispatch-profile
 
 | Program | Entry | SHA-256 |
 |---|---|---|
-| [Genesis Vote](dispatch/DecisionGov/GenesisVote.lean) | `DecisionGov.GenesisVote.dispatch` | `1ba6cf6cecf30073137ee8f6756e3c846f20de9208630f2f071950679136e203` |
+| [Genesis Vote](dispatch/DecisionGov/GenesisVoteDispatch.lean) | `DecisionGov.GenesisVote.combined` | `e4757a311e18933d1a95e7662c5874cd5c45c8c76bd057394010f7f0a3040de0` |
 | [Typed producer](dispatch/Percolator/GovernanceModule.lean) | `Percolator.GovernanceModule.dispatch` | `6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26` |
 | Upstream consumer | `Percolator.Incentives.entry` | `c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490` |
 

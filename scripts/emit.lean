@@ -8,7 +8,7 @@ def main (args : List String) : IO Unit := do
     | [] => pure (`Percolator.GovernanceModule, `Percolator.GovernanceModule.entrypoint, "build/DecisionGov.so")
     | ["dispatch"] => pure (`Percolator.GovernanceModule, `Percolator.GovernanceModule.dispatch,
         "build/dispatch-profile/governance_module.so")
-    | ["genesis-vote"] => pure (`DecisionGov.GenesisVote, `DecisionGov.GenesisVote.dispatch, "build/GenesisVote.so")
+    | ["genesis-vote"] => pure (`DecisionGov.GenesisVoteDispatch, `DecisionGov.GenesisVote.combined, "build/GenesisVote.so")
     | _ => throw (IO.userError "expected dispatch, genesis-vote or no arguments")
   let env ← importModules #[{module := source}] {}
   match compileEntrypoint env entry with

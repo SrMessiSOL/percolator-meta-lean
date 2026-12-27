@@ -102,7 +102,7 @@ jobs:
           mkdir -p "$tools"
           tar -xjf tools.tar.bz2 -C "$tools"
           test -x "$tools/rust/bin/rustc"
-      - name: Build the pinned v16 engine, subledger, TWAP, market controller and Genesis Vote
+      - name: Build the pinned v16 engine, subledger, TWAP, market controller, Distribution and Genesis Vote
         run: |
           git init -q build/v16
           git -C build/v16 fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-prog.git da64be639168b496833dd4c701607a94fcb06b6c
@@ -118,6 +118,7 @@ jobs:
           cargo build-sbf --manifest-path build/rust-meta/twap-program/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
           cargo build-sbf --manifest-path build/rust-meta/market-controller/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
           cargo build-sbf --manifest-path build/rust-meta/genesis-vote/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
+          cargo build-sbf --manifest-path build/rust-meta/distribution/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
       - name: Compare signed insurance transactions in LiteSVM
         run: |
           python -m pip install --only-binary=solders solders==0.29.0
@@ -129,6 +130,7 @@ jobs:
           python -Bs scripts/twap_policy.py build/rust-elf
           python -Bs scripts/twap_book_init.py build/rust-elf
           python -Bs scripts/genesis_assertions.py build/rust-elf
+          python -Bs scripts/genesis_lifecycle.py build/rust-elf
 
   dispatch:
     runs-on: ubuntu-24.04

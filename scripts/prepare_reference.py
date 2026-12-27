@@ -7,7 +7,7 @@ from subprocess import check_output
 
 META = 'd1a147cc36d3302fc2115d77a8adae7b4fa87241'
 ENGINE = 'da64be639168b496833dd4c701607a94fcb06b6c'
-CRATES = ['market-controller', 'twap-program', 'subledger', 'percolator-accounting', 'genesis-vote']
+CRATES = ['market-controller', 'twap-program', 'subledger', 'percolator-accounting', 'genesis-vote', 'distribution']
 
 
 def git(root, *args):

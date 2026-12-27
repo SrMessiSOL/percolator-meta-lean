@@ -24,10 +24,21 @@ CONFIG = ('Twap', 'twap_authorities', 'twap-authorities',
           'Comparing Rust and Lean.', 'PASS  InitConfig accept', 'PASS  InitConfig matrix,')
 POLICY = ('Twap', 'twap_policy', 'twap-policy', 'Twap.so  ')
 TESTED = {
+    ('genesis-vote', 0): ('GenesisCreate.initConfig', ('GenesisVote', 'genesis_lifecycle',
+                          'genesis-lifecycle', 'PASS  Genesis InitConfig (tag 0) Rust/Lean')),
+    ('genesis-vote', 2): ('GenesisCreate.registerProposal', ('GenesisVote', 'genesis_lifecycle',
+                          'genesis-lifecycle', 'PASS  Genesis RegisterProposal (tag 2) Rust/Lean')),
+    ('genesis-vote', 3): ('GenesisBallot.vote', ('GenesisVote', 'genesis_lifecycle',
+                          'genesis-lifecycle', 'PASS  Genesis Vote (tag 3) Rust/Lean')),
+    ('genesis-vote', 4): ('GenesisTrigger.trigger', ('GenesisVote', 'genesis_lifecycle',
+                          'genesis-lifecycle', 'PASS  Genesis Trigger (tag 4) Rust/Lean')),
     ('genesis-vote', 5): ('GenesisVote.assertExecuted', ('GenesisVote', 'genesis_assertions',
                           'genesis-assertions', 'PASS  Genesis AssertExecuted (tag 5) Rust/Lean')),
     ('genesis-vote', 6): ('GenesisVote.assertBootstrapEnded', ('GenesisVote', 'genesis_assertions',
                           'genesis-assertions', 'PASS  Genesis AssertBootstrapEnded (tag 6) Rust/Lean')),
+    ('genesis-vote', 7): ('GenesisRetire.retireTerminalBallot', ('GenesisVote', 'genesis_lifecycle',
+                          'genesis-lifecycle', 'PASS  Genesis RetireTerminalBallot (tag 7) Rust/Lean',
+                          'including Rust Subledger CPI to Genesis Vote for terminal retirement')),
     ('market-controller', 1): ('MarketProgram.dispatch', MARKET),
     ('subledger', 3): ('InsuranceSetup.init', POOL),
     ('subledger', 4): ('InsurancePoolProgram.flow', POOL),
@@ -85,7 +96,7 @@ def inventory(repo):
 def evidence(key):
     handler, (binary, script, report, *markers) = TESTED[key]
     module, function = handler.split('.')
-    prefix = 'dispatch/' if module == 'GenesisVote' else ''
+    prefix = 'dispatch/' if key[0] == 'genesis-vote' else ''
     src = f'{prefix}DecisionGov/{module}.lean'
     test = f'scripts/{script}.py'
     log = f'results/{report}.txt'

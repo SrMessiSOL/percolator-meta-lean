@@ -176,7 +176,7 @@ COMPARE = {
 }
 GAP = {
     "distribution": "Create and authenticate the original PDAs and run the Rust-layout SPL instructions.",
-    "genesis-vote": "Two [read-only assertions](../dispatch/DecisionGov/GenesisVote.lean) run as Handler DSL instructions. Configuration, ballot changes, proposal registration, trigger and retirement still need their original program paths.",
+    "genesis-vote": "All seven [runtime tags](../RUNTIME.md#genesis-vote) run in one Lean program. Signed replays check account effects and CPI traces against the pinned Rust program. The function totals below count separate host comparisons.",
     "market-controller": "InitMarket calls both a test probe and the [v16 engine](../RUNTIME.md#v16-market-initialization). Other handlers model transfers, custody and retirement with external runtime facts.",
     "percolator-accounting": "The [Rust reader](../scripts/accounting_reference.rs) uses the pinned engine's native field offsets. The [Lean driver](../scripts/AccountingDifferential.lean) supplies its own layout and compares the same synthetic bytes, including read error categories. The production caller must still supply the correct layout and authenticate account owners.",
     "residual-distributor": "Verify live and archived portfolio bindings against real engine layouts and implement account execution for registration, crystallization, freeze and claim.",
@@ -421,10 +421,19 @@ def generate(repo):
                           " · [test](../results/insurance-v16.txt)")
             if INSURANCE_RUNTIME[symbol] == "InsurancePoolProgram":
                 reference += " · [loss and yield](../results/insurance-loss.txt)"
-        if crate == "genesis-vote" and symbol in ("validate_config_identity", "assert_executed",
-                                                  "assert_bootstrap_ended", "process_instruction"):
-            reference += (" · [sBPF](../dispatch/DecisionGov/GenesisVote.lean)"
-                          " · [test](../results/genesis-assertions.txt)")
+        if crate == "genesis-vote":
+            runtime = {
+                "validate_config_identity": "GenesisVote", "assert_executed": "GenesisVote",
+                "assert_bootstrap_ended": "GenesisVote", "process_instruction": "GenesisVoteDispatch",
+                "init_config": "GenesisCreate", "register_proposal": "GenesisCreate",
+                "vote": "GenesisBallot", "retract_legacy_vote": "GenesisBallot",
+                "trigger": "GenesisTrigger", "retire_terminal_ballot": "GenesisRetire",
+                "create_pda": "GenesisCommon",
+            }.get(symbol)
+            if runtime:
+                suite = "assertions" if runtime == "GenesisVote" else "lifecycle"
+                reference += (f" · [sBPF](../dispatch/DecisionGov/{runtime}.lean)"
+                              f" · [test](../results/genesis-{suite}.txt)")
         if crate == "subledger" and symbol == "process_handoff_to_twap":
             reference += " · [sBPF](../DecisionGov/InsuranceCustody.lean) · [test](../results/insurance-custody.txt)"
         if crate == "twap-program" and symbol in ("process_accept_from_subledger",
