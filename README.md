@@ -1,8 +1,17 @@
-# DecisionGov for Percolator Lean
+# Percolator Meta Lean
+
+Experimental governance for Percolator on Solana. This independent project has two paths.
+
+- **New DAO.** Participants back a proposal allocating exactly 100% of a fixed COIN supply. [Genesis](GENESIS.md) covers the election, claims, expiry and a separate liquidity check. Lean models the rules. Signed LiteSVM tests replay the SPL Token transfers and burns.
+- **Existing DAO.** MetaDAO decision markets authorize one change to Percolator incentives. [Integration tests](INTEGRATION.md) cover the compiled adapter, Squads and the Percolator incentive module.
+
+Version 0.4 is local research. No live DAO, wallet or deployment is configured. Genesis is an executable Lean model. The included on-chain adapter implements the existing-DAO action only.
+
+## Existing DAO adapter
 
 Experimental adapter for **one action**. Let an existing MetaDAO v0.6.0 DAO decide how many basis points of an incentive budget to assign to a registered Percolator target. The adapter publishes a 144-byte `GovProposal` that the Percolator `ApplyWeight` instruction can read. It has no token transfers or minting instructions.
 
-Version 0.3 includes a signed LiteSVM integration test, a separate new-DAO funding test and an offline model for governance and liquidity. Start with [INTEGRATION.md](INTEGRATION.md) for results and the boundary between simulated and executed steps. No live DAO, wallet or deployment is configured.
+The signed tests use pinned third-party binaries in a local VM. See [verification results](results/summary.txt) and [the example election](results/genesis-election.txt).
 
 ## Reproduce
 
@@ -26,7 +35,7 @@ The measured build is 7,144 bytes, with 851 instructions and a 176-byte maximum 
 
 - Run `node scripts/check-layout.mjs /path/to/percolator-lean` with the pinned commit present in Git. This compares the 12 fields, offsets, sizes and consumer reads with the original source.
 - With `@solana/web3.js@1.98.4` available to Node, run `node scripts/fixture.cjs`. The exported `buildWeightAction` constructs the inner instruction and public addresses. The self-test compiles a v0 message and verifies the saved byte vectors. The surrounding Borsh fixtures are synthetic. The helper never signs or sends a transaction.
-- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to list the axioms of the 16 theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
+- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to list the axioms of the 34 reported theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
 
 The validated example uses proposal 7 and Squads transaction 42. Publication at slot 12,000 emits a 500 bps weight for the configured target. In the consumer model, epoch 21 retains 300 bps and epoch 22 uses 500 bps. The example reserves 7,200 bps in total. These are test inputs only.
 

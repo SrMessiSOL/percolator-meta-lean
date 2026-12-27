@@ -1,0 +1,6 @@
+Synthetic Genesis election. COIN and quote use six decimals.
+PASS  principal 100000, voted 100000, support for 7 and 8 is 65000 and 35000
+PASS  proposal 7 sealed 1000000 COIN at 130, exclusive deadline 180
+PASS  recipients [1, 2], claimed 850000, burned 150000 COIN
+PASS  recipients [1, 2, 3], claimed 1000000, burned 0 COIN
+PASS  no LP claim blocks funding. With the claim, 0 USDC cannot seed spot, 3000 supports spot only, 3000 plus 7000 received reaches the example reserve floor.

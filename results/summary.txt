@@ -4,6 +4,14 @@ Running replay
 PASS replay
 Running first-deposit
 PASS first-deposit
+Running DistributionTests
+PASS DistributionTests
+Running ElectionTests
+PASS ElectionTests
+Running genesis-election
+PASS genesis-election
+Running distribution-spl
+PASS distribution-spl
 Running fixtures
 PASS fixtures
 Running direct

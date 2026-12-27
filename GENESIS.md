@@ -1,0 +1,95 @@
+# Genesis and COIN distribution
+
+How does a new DAO decide who receives COIN before it has a liquid market?
+In this model the insurance pool's participants choose a complete allocation
+by backing a proposal with nominal principal. A separate process funds spot
+and decision markets. No one needs to trade COIN to cast a Genesis ballot.
+
+## One election
+
+The model takes a fixed COIN supply in base units, a start slot S, deposit
+window W, delay D and claim duration C. All amounts are integers. It requires
+0 < W ≤ D, positive supply and claim duration, and checked election dates.
+E is S + D.
+
+| Operation | Window | Effect |
+| --- | --- | --- |
+| Deposit | [S, S + W) | Add nominal insurance principal to the live denominator. |
+| Register and back | [S, E) | Propose a full plan and back one proposal at a time. |
+| Trigger | [E, E + W) | Anyone can seal a qualifying plan once, using live totals. |
+| Claim | [seal, deadline) | Each recipient can pull their allocation to their own COIN account once. |
+| Expire | From deadline | Finalize and burn all unclaimed COIN. |
+| Unsealed terminal retirement | From E + W | On a resolved empty market, retire nominal principal and any live ballot. |
+
+One vote represents one atom of nominal principal. Topping up increases
+outstanding principal immediately. A ballot keeps its old weight until the
+owner refreshes it. Refreshing replaces the weight. Switching proposals
+requires retracting the old ballot. Both operations advance a per-owner
+nonce. A retraction can change the result until a trigger succeeds.
+
+A proposal must allocate **exactly the fixed supply** in 1 to 10,000 positive
+entries. The creator signs the complete plan. It becomes immutable on
+registration. The two independent strict tests at trigger are
+
+```text
+2 × voted principal > live outstanding principal
+2 × support for this plan > voted principal
+```
+
+For example, if 70 out of 100 vote, a proposal with 40 wins against 30.
+If only 50 vote, even unanimous support fails the first test. A 35 to 35
+tie fails the second. No winner means no authorized COIN claims or burn.
+A sealed plan survives later ballot retractions. The claim deadline uses
+saturating addition of C to the seal slot.
+
+## Reproduce the example
+
+Run from the repository root with Lean 4.36.0, Node 22+, Git and an isolated
+Python 3.13 environment. The first command fetches the pinned LeanSVM source
+unless supplied an existing clean checkout.
+
+```sh
+node scripts/test.mjs
+python -m pip install solders==0.29.0
+python -Bs scripts/distribution_spl.py build/genesis-trace.json
+```
+
+The first command builds the model, checks 105 new election and distribution
+cases, reports theorem dependencies and generates a [trace](results/genesis-trace.json).
+The [demo](GenesisElectionDemo.lean) has three depositors, two proposals and
+a winning vote of 65,000 to 35,000. It separates the depositors from the
+recipients. The winning plan assigns 600,000, 250,000 and 150,000 COIN to
+three example keys. There is no protocol percentage for LPs, founders or
+depositors. Any allocation passing validation and the vote can win.
+
+| Claims | Paid COIN | Burned COIN | Escrow after expiry |
+| --- | ---: | ---: | ---: |
+| Recipients 1 and 2 | 850,000 | 150,000 | 0 |
+| All three | 1,000,000 | 0 | 0 |
+
+Each replay creates a fresh SPL mint with six decimals and no freeze authority,
+mints the entire supply to escrow, revokes mint authority, checks that a further
+issuance fails, and verifies balances after every signed transfer and burn.
+The [SPL replay](results/distribution-spl.txt) intentionally checks the exact
+fixture. Eligibility, signer matching and time are modeled in Lean. An
+ephemeral key signs for escrow inside LiteSVM. A live implementation still
+needs a program-derived escrow authority, verified accounts, clock, signer
+checks, persistent claim tracking and atomic token CPIs.
+
+## What pays for liquidity?
+
+A winning allocation can include an LP. It cannot create the quote side.
+In the example only the third recipient's **claimed** balance counts for the
+LP. The conservative preflight assumes a verified DAO vault and a separate
+proposal stake. Zero USDC cannot seed spot. At the illustrative price, 3,000
+USDC can fund spot alone. A further 7,000 USDC actually received brings the
+deposit to the example decision-market floor. The [first-deposit model](DecisionGov/Genesis.lean)
+excludes insurance principal, encumbered funds, unrealized surplus and pledges.
+The election imposes no universal liquidity threshold on a perpetuals market.
+
+## Scope and references
+
+- [Election.lean](DecisionGov/Election.lean) models one authenticated pool, one clock and one COIN vault. [Distribution.lean](DecisionGov/Distribution.lean) models the sealed allocation. Successful transitions return a new state. A refusal returns no state change. [Proofs](results/proofs.txt) include vote bounds, exclusivity of a strict majority, immutable award terms, no repeated claim and closed-supply accounting.
+- The caller supplies authenticated identities and successful pool operations. A position retirement records nominal principal removed. Actual share pricing, losses and the amount payable to the owner are outside this model. No refund amount is guaranteed.
+- This model requires one entry per recipient, with amounts consolidated before the vote. The upstream distributor can use multiple indices for one recipient. Here a proposal is a complete immutable list, registration closes at E and there are no legacy ballot encodings. This is a focused specification without a binary-compatible account implementation.
+- Pinned upstream source at [d1a147cc](https://github.com/aeyakovenko/percolator-meta/tree/d1a147cc36d3302fc2115d77a8adae7b4fa87241) covers [registration and voting](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/genesis-vote/src/lib.rs#L813-L1271), [trigger](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/genesis-vote/src/lib.rs#L1301-L1418), [claims and burns](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/distribution/src/lib.rs#L640-L813) and [terminal retirement](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/subledger/src/lib.rs#L2453-L2614).

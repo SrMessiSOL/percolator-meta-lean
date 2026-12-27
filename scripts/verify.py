@@ -16,7 +16,8 @@ def verify(name,command):
     if result.returncode:
         print(result.stdout[-2300:])
         raise SystemExit(result.returncode)
-    (OUT/(name+'.txt')).write_text(result.stdout,encoding='utf-8')
+    if result.stdout:
+        (OUT/(name+'.txt')).write_text(result.stdout,encoding='utf-8',newline='\n')
     print('PASS',name,flush=True)
 
 if __name__=='__main__':
@@ -28,6 +29,12 @@ if __name__=='__main__':
         verify('proofs',['lean','-DwarningAsError=true','Proofs.lean'])
         verify('replay',['lean','-DwarningAsError=true','--run','Run.lean'])
         verify('first-deposit',['lean','-DwarningAsError=true','--run','GenesisDemo.lean'])
+        for suite in ('DistributionTests', 'ElectionTests'):
+            verify(suite,['lean','-DwarningAsError=true',suite+'.lean'])
+        verify('genesis-election',['lean','-DwarningAsError=true','--run','GenesisElectionDemo.lean'])
+        trace = ROOT/'build'/'genesis-trace.json'
+        verify('distribution-spl',[sys.executable,'-Bs','scripts/distribution_spl.py',str(trace)])
+        (OUT/'genesis-trace.json').write_bytes(trace.read_bytes())
     for name,file,params in [
         ('fixtures','fixtures',[]),('direct','replay_sbf',[]),('first-lp','bootstrap',[]),
         ('dao','create_dao',[]),('genesis','genesis_flow',[]),

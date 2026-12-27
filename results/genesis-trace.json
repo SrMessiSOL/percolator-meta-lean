@@ -1,0 +1,1 @@
+{"supply":1000000000000,"entries":[{"recipient":1,"amount":600000000000},{"recipient":2,"amount":250000000000},{"recipient":3,"amount":150000000000}],"scenarios":[{"claimed":[1, 2],"burn":150000000000},{"claimed":[1, 2, 3],"burn":0}]}

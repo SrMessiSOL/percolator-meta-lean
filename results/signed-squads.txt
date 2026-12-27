@@ -1,10 +1,10 @@
 Signed offline transactions with signature verification enabled. No RPC.
 Case 1: proposal still active
-PASS  Squads refusal (17648 CU)
+PASS  Squads refusal (17588 CU)
 Case 2: inconsistent FAIL fixture, adapter must refuse and roll back Squads
-PASS  Squads refusal (26153 CU)
+PASS  Squads refusal (26093 CU)
 Case 3: passed fixture with approved Squads state
-PASS  Squads execution including DecisionGov CPI (43123 CU)
+PASS  Squads execution including DecisionGov CPI (43063 CU)
 PASS  Squads Approved -> Executed, 144-byte proposal #7, 500 bps, slot 12000
 Case 4: second execution rejected by Squads
-PASS  Squads refusal (18041 CU)
+PASS  Squads refusal (17981 CU)

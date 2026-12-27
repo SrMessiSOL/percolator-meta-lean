@@ -3,6 +3,7 @@ import DecisionGov.Bootstrap
 import DecisionGov.Schedule
 import DecisionGov.Genesis
 import DecisionGov.TopUp
+import DecisionGov.Election
 
 #print axioms DecisionGov.authorized_fields
 #print axioms DecisionGov.rejected_cannot_publish
@@ -20,3 +21,21 @@ import DecisionGov.TopUp
 #print axioms DecisionGov.TopUp.needs_extra_unit
 #print axioms DecisionGov.TopUp.floor_alone_rejected
 #print axioms DecisionGov.TopUp.shares_protected
+#print axioms DecisionGov.Distribution.seal_conserved
+#print axioms DecisionGov.Distribution.claim_conserved
+#print axioms DecisionGov.Distribution.claimTo_conserved
+#print axioms DecisionGov.Distribution.expire_conserved
+#print axioms DecisionGov.Distribution.claim_authorized
+#print axioms DecisionGov.Distribution.claim_effect
+#print axioms DecisionGov.Distribution.no_double_claim
+#print axioms DecisionGov.Distribution.expired_balance
+#print axioms DecisionGov.Distribution.history_conserved
+#print axioms DecisionGov.Distribution.history_immutable
+#print axioms DecisionGov.Distribution.history_preserves_zero
+#print axioms DecisionGov.Distribution.no_double_claim_after
+#print axioms DecisionGov.Election.tally_bound
+#print axioms DecisionGov.Election.trigger_requires
+#print axioms DecisionGov.Election.trigger_conserves
+#print axioms DecisionGov.Election.no_reseal
+#print axioms DecisionGov.Election.unique_majority
+#print axioms DecisionGov.Election.closed_accounting

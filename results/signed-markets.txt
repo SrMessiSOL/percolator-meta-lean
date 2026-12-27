@@ -4,8 +4,8 @@ PASS  Squads creates vault transaction (33048 CU)
 PASS  Squads creates active proposal (13014 CU)
 PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
 PASS  initialize_proposal (29683 CU)
-PASS  stake_to_proposal (47683 CU)
-PASS  stake_to_proposal (44231 CU)
+PASS  stake_to_proposal (49183 CU)
+PASS  stake_to_proposal (45731 CU)
 PASS  launch rejected stake, quote or base short by one raw unit
 PASS  launch_proposal (61515 CU)
 PASS  50% of each spot reserve backs both conditional outcomes
@@ -16,10 +16,10 @@ PASS  Squads refusal (17648 CU)
 Running PASS through adapter
 PASS  Squads creates vault transaction (32988 CU)
 PASS  Squads creates active proposal (12954 CU)
-PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 51326 CU
 PASS  initialize_proposal (29683 CU)
-PASS  stake_to_proposal (50683 CU)
-PASS  stake_to_proposal (47231 CU)
+PASS  stake_to_proposal (49183 CU)
+PASS  stake_to_proposal (45731 CU)
 PASS  launch rejected stake, quote or base short by one raw unit
 PASS  launch_proposal (61515 CU)
 PASS  50% of each spot reserve backs both conditional outcomes

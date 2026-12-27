@@ -1,3 +1,3 @@
-PASS  new empty DAO + Squads multisig, signed by creator and payer, 118385 CU
-PASS  initial spot 30000000000 base + 3000000000 quote units, LP authority = provider, requested recipient matches = True, 51326 CU
+PASS  new empty DAO + Squads multisig, signed by creator and payer, 125693 CU
+PASS  initial spot 30000000000 base + 3000000000 quote units, LP authority = provider, requested recipient matches = True, 46826 CU
 PASS  first deposit after DAO creation, with a separate LP and synthetic source balances

@@ -1,19 +1,19 @@
 One upfront deposit
-PASS  new empty DAO + Squads multisig, signed by creator and payer, 122693 CU
-PASS  provide_liquidity 51476 CU
-PASS  initialize_proposal 31333 CU
-PASS  stake_to_proposal 41833 CU
-PASS  launch_proposal 140613 CU
+PASS  new empty DAO + Squads multisig, signed by creator and payer, 124193 CU
+PASS  provide_liquidity 45476 CU
+PASS  initialize_proposal 29833 CU
+PASS  stake_to_proposal 43333 CU
+PASS  launch_proposal 131613 CU
 PASS  launch with 1 LP(s), raw deposits (10000000000, 100000000000) (quote, base)
 PASS  conditional reserves 50000 COIN and 5000 USDC, extra base units left in spot: 0
 Two separate LPs
-PASS  new empty DAO + Squads multisig, signed by creator and payer, 124193 CU
-PASS  provide_liquidity 46976 CU
-PASS  initialize_proposal 31333 CU
-PASS  stake_to_proposal 40333 CU
+PASS  new empty DAO + Squads multisig, signed by creator and payer, 133193 CU
+PASS  provide_liquidity 52976 CU
+PASS  initialize_proposal 29833 CU
+PASS  stake_to_proposal 43333 CU
 PASS  expected refusal launch_proposal InsufficientLiquidity
 PASS  expected refusal provide_liquidity RequireGteViolated
-PASS  provide_liquidity 47500 CU
-PASS  launch_proposal 131613 CU
+PASS  provide_liquidity 55000 CU
+PASS  launch_proposal 158613 CU
 PASS  launch with 2 LP(s), raw deposits (10000000000, 100000000001) (quote, base)
 PASS  conditional reserves 50000 COIN and 5000 USDC, extra base units left in spot: 1
