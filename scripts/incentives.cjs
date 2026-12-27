@@ -23,8 +23,11 @@ function walk(name){
   deps.forEach(walk)
 }
 const insurance = process.argv.includes('--insurance')
-const moduleName = insurance ? 'Insurance' : 'Incentives'
-walk('Percolator.' + moduleName + 'Module')
+const core = process.argv.includes('--core')
+if (insurance && core) throw Error('Build one program at a time')
+const moduleName = core ? 'Core' : insurance ? 'Insurance' : 'Incentives'
+const file = core ? 'percolator.so' : moduleName.toLowerCase()+'_module.so'
+walk(core ? 'Percolator.Core.Program' : 'Percolator.' + moduleName + 'Module')
 if (insurance) {
   walk('LeanSVM.Verify.DispatchRows')
   for (const name of ['Deposit','PotPayout','InitDex','CreateMarket']) walk('Percolator.Core.Impl.'+name)
@@ -63,7 +66,7 @@ async function build(){
   }
   if (process.argv.includes('--modules-only')) return
   await run(['--run','scripts/emit-incentives.lean',moduleName],base)
-  const entry=JSON.parse(fs.readFileSync(path.join(root,'programs.json'),'utf8')).find(x=>x.file===moduleName.toLowerCase()+'_module.so')
+  const entry=JSON.parse(fs.readFileSync(path.join(root,'programs.json'),'utf8')).find(x=>x.file===file)
   const elf=fs.readFileSync(path.join(base,'build',entry.file))
   const hash=require('node:crypto').createHash('sha256').update(elf).digest('hex')
   if(hash!==entry.sha256||elf.length!==entry.size)throw Error('ELF differs from programs.json: '+hash)

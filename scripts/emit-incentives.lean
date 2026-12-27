@@ -33,7 +33,9 @@ def emitForComparison (env : Environment) (n : Name) : Except String ByteArray :
 end LeanSVM.Compiler
 def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
-  let (mod, entry, path) := if args == ["Insurance"] then
+  let (mod, entry, path) := if args == ["Core"] then
+    (`Percolator.Core.Program, `Percolator.Core.program, "build/percolator.so")
+  else if args == ["Insurance"] then
     (`Percolator.InsuranceModule, `Percolator.InsuranceModule.entrypoint, "build/insurance_module.so")
   else
     (`Percolator.IncentivesModule, `Percolator.IncentivesModule.entrypoint, "build/incentives_module.so")

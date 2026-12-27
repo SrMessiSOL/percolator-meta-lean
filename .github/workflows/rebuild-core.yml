@@ -1,0 +1,55 @@
+name: Rebuild Percolator Core
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [core-rebuild]
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - name: Install Lean 4.36.0
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 --output lean.tar.zst \
+            https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.tar.zst
+          echo '2b7ab1ed8b92d2e6abfaf41344823b510064dbc9c0260cac73eb496ab2dea6eb  lean.tar.zst' | sha256sum --check
+          mkdir lean
+          tar --zstd -xf lean.tar.zst --strip-components=1 -C lean
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare LeanSVM compiler and pinned Percolator sources
+        run: |
+          node scripts/test.mjs
+          node scripts/compile.mjs
+          git init -q build/upstream
+          git -C build/upstream fetch --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git 8504f03c9fceba94c1f2bf6dcb0d2b74b3236329
+          git -C build/upstream checkout --quiet --detach FETCH_HEAD
+
+      - name: Compile all Core instructions and compare against upstream programs.json
+        env:
+          LEAN_JOBS: "2"
+        run: |
+          node scripts/incentives.cjs build/upstream .lake/packages/lean-svm --core
+          echo 'e3abc9852d6e4184e9deaf48ac1e851b7a0a1b28b842ab722f415bf541bd7558  build/percolator.so' | sha256sum --check
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: percolator-core
+          path: build/percolator.so
+          if-no-files-found: error
+          retention-days: 7
