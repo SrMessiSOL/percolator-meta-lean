@@ -1,0 +1,8 @@
+subledger_program.so  224504 bytes  sha256=f1991ab4f1627af44c6d1600a76c7b68d86d477a440448afdb7ac04539cf9aee
+twap_program.so  344640 bytes  sha256=4c300ad8cc058ae23582d0737a8a5134f9c4e556167e6164cc784d8c80467042
+market_controller_program.so  226112 bytes  sha256=5ba1aea1920950b4c55cbfc50d20ac3655e91640b2d229f72c9743f1593dbe5d
+percolator_prog.so  1043672 bytes  sha256=8c1d180ec7a0a37edb07069615e33e26659998452c0cbc0f4f4e9b22351bc961
+PASS  Lean InitMarket encodes both 219-byte payloads
+PASS  market_v16 3 matching records, 2 refusals
+PASS  subledger_sbf 265 matching records, 201 refusals
+PASS  twap_sbf 75 matching records, 56 refusals

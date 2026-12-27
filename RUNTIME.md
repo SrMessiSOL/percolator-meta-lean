@@ -57,6 +57,31 @@ python -Bs scripts/market_v16.py --program build/v16/target/deploy/percolator_pr
 
 [Local results](results/market-v16.txt) include the binary hashes for that run. CI runs the encoding check and the [Rust builder comparison](scripts/v16_reference.rs) without compiling the external engine. The latter uses the pinned functions with lightweight account metadata and instruction types. It compares program ids, ordered keys, signer and writable bits, and data before message compilation.
 
+## Comparing the three Lean and Rust programs in LiteSVM
+
+[compare_programs.py](scripts/compare_programs.py) reruns the same signed fixtures in fresh banks with the same test keys. It loads each Lean program and then the corresponding original Rust program. [All 343 records matched](results/compare-programs.txt). A record includes the outer instruction, expected and verified acceptance or refusal, and the watched accounts before and after the transaction. Here the two market controllers sign using the same PDA, so the comparison needs no key substitution.
+
+| Program | Records | Refusals | Accounts compared |
+|---|---:|---:|---|
+| Market Controller | 3 | 2 | One-asset v16 market |
+| Subledger | 265 | 201 | Pool and, on lock instructions, position |
+| TWAP | 75 | 56 | Configuration and bid book |
+
+The TWAP count includes Squads replays and blocked execution after a failed vote. Some refusals occur before the inner instruction runs. These counts describe transaction outcomes, including repeated inputs. They do not increase the 87 functions in the differential inventory. The tests exclude numeric error codes, transaction fees and compute units from the comparison.
+
+To reproduce after the preceding v16 build, use the clean Rust checkout from the [inventory](PORTING.md) as `build/original`. [prepare_reference.py](scripts/prepare_reference.py) copies the pinned sources into a new workspace, limits the members to the three programs and accounting, drops dev dependencies and replaces the original machine-local dependency URL with the same v16 revision. Cargo updates the engine lockfile copy for these members before building with the locked graph. Run only with binaries from a trusted build. The local harness reports their hashes and does not authenticate arbitrary files.
+
+```sh
+python -Bs scripts/prepare_reference.py build/original build/v16 build/rust-meta
+export CARGO_TARGET_DIR="$PWD/build/v16/target"
+cargo metadata --manifest-path build/rust-meta/Cargo.toml --format-version 1 > /dev/null
+for program in market-controller twap-program subledger; do
+  cargo build-sbf --manifest-path "build/rust-meta/$program/Cargo.toml" -- --locked
+done
+export LEAN_PATH="$PWD/build/test"
+python -Bs scripts/compare_programs.py "$CARGO_TARGET_DIR/deploy"
+```
+
 ## Dispatch compatibility
 
 The second job builds only the governance producer and Incentives consumer for [Percolator Lean at f13fe87](https://github.com/aeyakovenko/percolator-lean/tree/f13fe87c8ec181dae717e2c262d80cbbc3b2a324). It uses that checkout's [LeanSVM at dea58df](https://github.com/aeyakovenko/lean-svm/tree/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5). It retains the four-program regression profile at 8504f03 separately.

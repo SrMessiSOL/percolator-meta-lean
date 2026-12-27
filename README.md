@@ -11,7 +11,7 @@ The [function inventory](PORTING.md) covers all 431 Rust functions outside tests
 
 ### Original program instructions
 
-Three new Lean programs implement selected instructions from the Rust repository. They run in a local bank with initialized fixture accounts. [Runtime coverage and reproduction](RUNTIME.md) document what each test establishes.
+Three new Lean programs implement selected instructions from the Rust repository. We replayed the same signed fixtures with their Rust counterparts in local banks. All [343 observed outcomes](results/compare-programs.txt) matched, including 259 refusals. [Runtime coverage and reproduction](RUNTIME.md) document the accounts compared and the limits of these tests.
 
 | Program | Signed execution | Boundary |
 |---|---|---|
