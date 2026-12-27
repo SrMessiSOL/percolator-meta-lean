@@ -1,10 +1,12 @@
-# DecisionGov v0.11.0 · Local integration evidence
+# DecisionGov v0.12.0 · Local integration evidence
 
 ## Two Percolator revisions
 
 The [dispatch revision](https://github.com/aeyakovenko/percolator-lean/tree/26b0e06d26e6dd5a732229a7dab22d486603645c) uses `Percolator.GovernanceModule.dispatch` and `Percolator.Incentives.entry`. Our [typed replacement](dispatch/Percolator/GovernanceModule.lean) imports the consumer's original `GovProposal` layout. It emits a 144-byte record. Run the [dispatch build and replay](RUNTIME.md#dispatch-compatibility) to test both programs under the compiler pinned by that revision. This build has its own binary digests and cache. The tests load the same selected pair in the decision and veto banks.
 
 ### What the DSL covers
+
+The [receipt rules and proofs](GOVERNANCE.md) cover the dispatch producer. Before publishing a decision, reserve the address for the intended DAO and proposal number using opcode 4. This separate three-account allocation runs a Lean-SVM System call. The other four opcodes each take six accounts.
 
 The replacement uses `accounts`, `Handler`, `Query`, `Scalar`, `Writes`, `dsl_entry` and `CheckedDispatch`. Four opcodes route to three handlers. Weight and mint rate share a handler, with an additional zero-target requirement on mint rate. The stored Squads message, approval and proposal bindings, account owners, signers, sizes, expiry, value limits and receipt update are declared inside these handlers. A successful instruction also emits a DSL event.
 
@@ -17,6 +19,8 @@ The four-program regression profile below pins the earlier `entrypoint` ABI. Its
 DecisionGov translates passed MetaDAO v0.6.0 decisions into the 144-byte `GVRP` account that Percolator Incentives reads. The local experiments use LiteSVM, disposable keys and mock assets. They require no Solana RPC. No live deployment or audit is claimed.
 
 ### Governance boundaries
+
+The [TWAP compatibility test](results/twap-authorities.txt) checks the Rust initializer against a local multisig created by Futarchy, followed by simulated configurations. It compares 22 custody transactions per disposable authority across Rust and Lean. No alternative governance program voted in this test.
 
 The pinned [Incentives initializer](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Incentives/Impl/Init.lean#L49-L67) sets one governance program and one realm. The [scope test](scripts/governance_scope.py) runs two simulated MetaDAO markets in separate LiteSVM banks. Both use the same adapter and the same proposal number. Each runs eight signed swaps followed by settlement and Squads execution. The two receipts move into one consumer bank. [Each DAO can schedule its own rate](results/governance-scope.txt) for epoch 22 (8,000 and 6,500 basis points). Both cross-DAO applications and a mismatched program are rejected.
 

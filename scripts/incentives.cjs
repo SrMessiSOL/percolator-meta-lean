@@ -13,12 +13,30 @@ const check=(cwd,ref)=>{
 check(root,current?'26b0e06d26e6dd5a732229a7dab22d486603645c':'8504f03c9fceba94c1f2bf6dcb0d2b74b3236329')
 check(svm,current?'dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5':'f2dc7945dbd2af8a30c18a4a1fa6e33911d49995')
 const mods=new Map()
+// Isolate the consumer's definitions from the proof graph of the original
+// producer. Never load both GovernanceModule implementations in one environment.
+const contractRoot=path.join(base,'build','dispatch-contract')
+function contract() {
+  const source=fs.readFileSync(path.join(root,'Percolator/Incentives/Proofs/TargetOnce.lean'),'utf8').replace(/\r\n/g,'\n')
+  const digest=s=>require('node:crypto').createHash('sha256').update(s).digest('hex')
+  const start=source.indexOf('set_option autoImplicit false')
+  const stop=source.indexOf("/-- One instruction, or a row of strangers' ones,")
+  const defs=source.slice(start,stop)
+  if(digest(source)!=='1ca17771f2ced398915420ef4d1035d795f3aef015c44cce05d32480b0cbfe40' ||
+     digest(defs)!=='0fced1345b86fcd63a04c313a0e90db73cd25198524a66c09fe567fb338d733e')
+    throw Error('Unexpected Incentives governance contract')
+  fs.mkdirSync(path.join(contractRoot,'Percolator'),{recursive:true})
+  fs.writeFileSync(path.join(contractRoot,'Percolator/DecisionContract.lean'),
+    'import LeanSVM.Verify.PromiseWords\nimport Percolator.Incentives.Records\n\n'+defs+'end Percolator.Incentives\n')
+  console.log('Pinned GovernanceKeeps definitions:',digest(defs))
+}
 function walk(name){
   if(mods.has(name))return
   const f=name.split('.').join('/')
-  const typed=current && (name==='Percolator.GovernanceModule' || name==='Percolator.DecisionProofs')
+  const generated=current && name==='Percolator.DecisionContract'
+  const typed=current && (name==='Percolator.GovernanceModule' || name.startsWith('Percolator.Decision'))
   const local=typed || (current && name.startsWith('DecisionGov.'))
-  const cwd=typed?path.join(base,'dispatch'):local?base:name.startsWith('LeanSVM')?svm:root
+  const cwd=generated?contractRoot:typed?path.join(base,'dispatch'):local?base:name.startsWith('LeanSVM')?svm:root
   const src=fs.readFileSync(path.join(cwd,f+'.lean'),'utf8')
   const deps=[...src.matchAll(/^(?:public\s+)?import\s+((?:LeanSVM|Percolator|DecisionGov)(?:\.[\w.]+)?)/gm)].map(x=>x[1])
   const out=path.join(cache,f+'.olean')
@@ -29,10 +47,12 @@ const insurance = process.argv.includes('--insurance')
 const core = process.argv.includes('--core')
 if (Number(insurance)+Number(core)+Number(current)>1) throw Error('Build one profile at a time')
 if(current) {
+  contract()
   walk('LeanSVM.Compiler.Driver')
   walk('LeanSVM.SBPF.ElfReadback')
   walk('Percolator.GovernanceModule')
   walk('Percolator.DecisionProofs')
+  walk('Percolator.DecisionTrace')
 }
 const moduleName = core ? 'Core' : insurance ? 'Insurance' : 'Incentives'
 const file = core ? 'percolator.so' : moduleName.toLowerCase()+'_module.so'
@@ -64,7 +84,8 @@ async function build(){
       fs.mkdirSync(path.dirname(m.out),{recursive:true})
       m.busy=true
       console.log(tick(),'starting',m.name)
-      const job=run(['-o',m.out,m.f+'.lean'],m.cwd).then(()=>{
+      const flags=current && m.name.startsWith('Percolator.Decision') ? ['-DwarningAsError=true'] : []
+      const job=run([...flags,'-o',m.out,m.f+'.lean'],m.cwd).then(()=>{
         jobs.delete(job);m.done=true
         console.log(tick(),++done,'/',list.length,m.name,'free',free())
       })
@@ -86,7 +107,7 @@ async function build(){
     await run(['--run','scripts/emit.lean','dispatch'],base)
     const produced=fs.readFileSync(path.join(output,gov.file))
     const digest=require('node:crypto').createHash('sha256').update(produced).digest('hex')
-    if(digest!=='69a31685886e8609f89f4c1b42d326ddd1347bc0cc6aa2ff5ccef6b5bf85ed95')
+    if(digest!=='6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26')
       throw Error('Unexpected decision producer: '+digest)
   }
   await run(['--run','scripts/emit-incentives.lean',current?'Dispatch':moduleName],base)

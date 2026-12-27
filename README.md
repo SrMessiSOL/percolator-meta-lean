@@ -1,6 +1,6 @@
 # Percolator Meta Lean
 
-**v0.11.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
+**v0.12.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
 
 - **New DAO.** [Genesis](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens MetaDAO decision markets in LiteSVM.
 - **Existing DAO.** A MetaDAO decision can add an incentive target, change a target’s weight or change the mint rate. A later decision can veto a pending change. [Integration tests](INTEGRATION.md) cover all three actions and their veto paths in isolated LiteSVM banks.
@@ -45,6 +45,8 @@ In the pinned v0.6.0 test a volunteer pairs 100,000 claimed COIN with 10,000 moc
 Read [the election rules](GENESIS.md), [program instructions and test assumptions](ESCROW.md) and [the off-chain liquidity choices](DecisionGov/Strategy.lean). The preexisting DAO adapter remains independent of this new-DAO experiment.
 
 ## Existing DAO adapter
+
+The [dispatch adapter](dispatch/Percolator/GovernanceModule.lean) reserves a unique receipt address per DAO and proposal number. A veto changes the status of the original receipt. [The Lean proof](GOVERNANCE.md) checks both rules of the pinned Incentives contract on decoded handler traces, including the exact bytes written. It starts with a fresh program and assumes the runtime account checks and transaction effects described there. The historical entrypoint profile uses caller-selected receipt addresses and is excluded.
 
 The [typed producer](dispatch/Percolator/GovernanceModule.lean) and [original adapter](DecisionGov/Adapter.lean) publish a 144-byte `GVRP` proposal account. A separate Incentives instruction applies each change or cancels it before activation. We keep MetaDAO specific to this producer. Incentives binds one governance program and one realm at initialization. [Two simulated DAOs](results/governance-scope.txt) use the same adapter with separate configurations. Each can set its own rate. Both cross-DAO applications and a different program are rejected. The original TWAP custody policy has its own [Squads requirements](INTEGRATION.md#governance-boundaries).
 
@@ -129,7 +131,7 @@ The first deposit requires at least 100,000 quote base units in this source vers
 ## Authorization and effects
 
 1. A new Percolator incentive configuration would bind `govProgram` to the adapter program and `govRealm` to the DAO address. The DAO can use its own governance token. The distributor retains its separate mint requirements. Existing configurations that trust another program do not switch automatically.
-2. For a new action, the proposal fixes the output account, action parameters and an exclusive publication deadline in slots. The 144-byte output must already be allocated, have a positive balance, be owned by the adapter and have a zero header. Use a fresh rent-exempt account for each new action. A veto reuses the original account.
+2. For a new action, the proposal fixes the output account, action parameters and an exclusive publication deadline in slots. In the dispatch profile, derive the [canonical output](GOVERNANCE.md) from the DAO and intended proposal number. Allocate it with opcode 4 before executing the decision. Its 144 bytes start blank. A veto reuses the original account.
 3. MetaDAO runs the decision markets and computes the outcome. The adapter accepts the recorded `Passed` result only. It never accepts a price or an outcome supplied as instruction data. During the Squads CPI, the Squads proposal must still be `Approved`, with exactly one approval by that DAO. The transaction-specific ephemeral signer and vault zero must both sign.
 4. The adapter checks the derived addresses and the single instruction recorded in the Squads vault transaction. A new receipt records the MetaDAO proposal number, the voted action and the CPI slot as `votingEndSlot`. The proposal number differs from the Squads transaction index. The `snapshotSupply` and `yesVotes` fields are zero because this path uses decision markets.
 5. Incentives checks the receipt, the application deadline and the rules for that action. Rate and weight changes use an applied-proposal PDA. An added target serves as its own marker. Publication can succeed while application is refused.
@@ -137,7 +139,7 @@ The first deposit requires at least 100,000 quote base units in this source vers
 
 ## Wire format
 
-The six account metas are ordered as follows.
+Dispatch opcode 4 takes a signing, writable sponsor, a writable receipt PDA and the System program. Its 41 bytes are the opcode, the 32-byte DAO key and the proposal number as a little-endian u64. The table below applies to the four decision opcodes 0–3.
 
 | # | Account | Role |
 |---|---|---|

@@ -123,6 +123,7 @@ jobs:
           python -Bs scripts/insurance_loss.py build/rust-elf
           python -Bs scripts/fixtures.py --download
           python -Bs scripts/insurance_custody.py build/rust-elf
+          python -Bs scripts/twap_authorities.py build/rust-elf
 
   dispatch:
     runs-on: ubuntu-24.04

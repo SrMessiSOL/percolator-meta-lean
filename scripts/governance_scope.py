@@ -8,7 +8,7 @@ from pathlib import Path
 from struct import pack, unpack_from
 
 from bridge import INC, Keypair, Pubkey, action_fixture, addr, check, fresh_vm, getkey, read, reject, send, set_time, setup_inc
-from governance import apply, commit, decide, programs
+from governance import apply, commit, decide, dispatch_fixture, initialize_receipt, programs, receipt_key
 
 
 def bind_dao(f, creator):
@@ -34,24 +34,48 @@ def bind_dao(f, creator):
 
 def decision(binaries, rate, creator=None):
     source, payer = fresh_vm()
-    f = action_fixture(source, payer, Pubkey.default(), gov_loader=binaries)
+    f = dispatch_fixture(source, Pubkey.default(), binaries)
     if creator is not None:
         bind_dao(f, creator)
+    initialize_receipt(source, payer, f, 7)
     commit(f, bytes([2]) + bytes(32) + pack('<QQ', rate, 20000))
     decide(source, payer, f, 7, True)
     prop = getkey(f, 'output')
     receipt = source.get_account(prop)
-    check(bytes(receipt.owner) == f['program'] and receipt.data[8:40] == f['dao'],
+    check(prop == receipt_key(f, 7) and bytes(receipt.owner) == f['program']
+          and receipt.data[8:40] == f['dao'] and receipt.data[40:48] == pack('<Q', 7),
           'unexpected governance decision binding')
     return f, receipt, rate
+
+
+def reject_other_address(binaries, original):
+    # Rebuild the same decision in a fresh bank. The legacy fixture creates
+    # a real, program-owned 144-byte account and commits it in every location.
+    # Squads must reach the adapter, then roll back the whole invocation.
+    prior, receipt, _ = original
+    vm, payer = fresh_vm()
+    f = action_fixture(vm, payer, Pubkey.default(), gov_loader=binaries)
+    key = receipt_key(f, 7)
+    other = getkey(f, 'output')
+    check(key == getkey(prior, 'output') and key != other, 'expected a second output address')
+    vm.set_account(key, receipt)
+    blank = vm.get_account(other)
+    check(blank.data == bytes(144) and bytes(blank.owner) == f['program'], 'wrong control account')
+    commit(f, prior['ixData'])
+    decide(vm, payer, f, 7, True, refuse_publication=True)
+    check(vm.get_account(key) == receipt and vm.get_account(other) == blank,
+          'second output changed a decision')
+    print('PASS  signed PASS reached the adapter and rolled back at the second receipt address')
 
 
 def run(profile):
     binaries = programs(profile, True)
     first = decision(binaries, 8000)
+    reject_other_address(binaries, first)
     second = decision(binaries, 6500, bytes([33]) * 32)
     check(first[0]['program'] == second[0]['program'] and first[0]['dao'] != second[0]['dao'],
           'expected two DAOs under the same adapter')
+    check(first[0]['output'] != second[0]['output'], 'same proposal number aliased across DAOs')
     vm, payer = fresh_vm()
     configs = []
     for f, receipt, _ in (first, second):

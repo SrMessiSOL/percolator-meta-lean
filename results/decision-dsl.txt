@@ -1,6 +1,7 @@
 DecisionGov.so  9480 bytes  sha256=1f03a788fe06ad102c9d5923ed0bbe62f1e7751defba2783445bf3a7cdb2aa6d
-governance_module.so  20904 bytes  sha256=69a31685886e8609f89f4c1b42d326ddd1347bc0cc6aa2ff5ccef6b5bf85ed95
+governance_module.so  25952 bytes  sha256=6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26
 PASS  target and veto: 105 matching records
 PASS  weight and veto: 99 matching records
 PASS  rate and veto: 104 matching records
 PASS  308 direct records, 14 accepted, 294 rejected with rollback
+PASS  36 dispatch-only records, 9 accepted, 27 rejected with rollback

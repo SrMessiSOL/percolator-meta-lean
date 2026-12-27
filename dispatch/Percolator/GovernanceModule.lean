@@ -2,6 +2,7 @@ import LeanSVM.Verify.DispatchRows
 import LeanSVM.Verify.HandlerForm
 import LeanSVM.Verify.DslGenericEntry
 import LeanSVM.Verify.DslPubkeyQuery
+import LeanSVM.Verify.DslCreateRecordCore
 import LeanSVM.Svm.AccountsMacro
 import Percolator.Governance.Impl.Layout
 import DecisionGov.Adapter
@@ -161,11 +162,45 @@ structure VetoData where
     Writes.put GovProposal.magicOff ((v.decision.previous &&& 0xffffff00ffffffff) ||| 0x200000000) Writes.nil
   event := fun v slot _ => ⟨3, v.decision.number.toUInt64, v.prior, slot, 0⟩
 
+open DecisionGov.Adapter (seed check same) in
+/-- The same derivation is used at allocation, publication and veto. The first
+    64 bytes hold four seed descriptors, followed by the signer, address,
+    bump, fixed four-byte tag and zero-extended little-endian number. -/
+@[inline] def receiptSeeds (w program realm number expected : Ptr) : SolanaM Unit := do
+  check (number != 0 && number <= 0xffffffff)
+  storeU32 w 120 0x70727667 -- gvrp
+  storeU64 w 128 number
+  seed w 0 (w+120) 4
+  seed w 16 realm 32
+  seed w 32 (w+128) 8
+  check ((← tryFindProgramAddress w 3 program (w+80) (w+112)) == 0)
+  same (w+80) expected
+  seed w 48 (w+112) 1
+  seed w 64 w 4
+
+open LeanSVM.AccountView in
+/-- Anyone can pay for an empty PDA. Only the authenticated handlers can
+    publish a proposal. No instruction deallocates or resets a receipt. -/
+@[noinline] def reserveReceipt (input : Ptr) : SolanaM Unit := do
+  let (payer,p,sys,ix,program) ← Input.parse3 input
+  AccountView.requireNonDup payer
+  AccountView.requireNonDup p
+  AccountView.requireNonDup sys
+  SolanaM.require (← AccountView.isSigner payer) Err.missingRequiredSignature
+  DecisionGov.Adapter.check (ix.len == 41)
+  DecisionGov.Adapter.check ((← loadU8 ix.ptr 0) == 4)
+  let realm := ix.ptr+1
+  DecisionGov.Adapter.check (((← loadU64 realm 0) ||| (← loadU64 realm 8) |||
+    (← loadU64 realm 16) ||| (← loadU64 realm 24)) != 0)
+  let w ← stackAlloc 136
+  receiptSeeds w program realm (← loadU64 ix.ptr 33) (keyPtr p)
+  DslCreateRecord.allocateRentExempt sys payer p program 144 (by decide) (w+64)
+
 /-- Canonical external PDAs have variable-length seeds (up to five).
     Keep their original Lean-SVM derivation in a read-only guard before
     the handlers. Check every length used by that guard before any read. -/
 @[noinline] def authenticate (input : Ptr) : SolanaM Unit := do
-  let (v,e,f,s,t,p,_,_) ← Input.parse6 input
+  let (v,e,f,s,t,p,ix,program) ← Input.parse6 input
   AccountView.requireNonDup v
   AccountView.requireNonDup e
   AccountView.requireNonDup f
@@ -175,6 +210,15 @@ structure VetoData where
   DecisionGov.Adapter.check ((← AccountView.dataLen f) == 354)
   DecisionGov.Adapter.check ((← AccountView.dataLen s) >= 102)
   DecisionGov.Adapter.check ((← AccountView.dataLen t) >= 391)
+  DecisionGov.Adapter.check ((← AccountView.dataLen p) == 144)
+  DecisionGov.Adapter.check ((← AccountView.lamports p) != 0)
+  DecisionGov.Adapter.check (ix.len >= 1)
+  -- Veto is a later ballot. The address is that of the original decision.
+  let number ← if (← loadU8 ix.ptr 0) == VETO then
+      AccountView.readDataU64 p 40
+    else do pure (← AccountView.readDataU32 f 8).toUInt64
+  let w ← stackAlloc 136
+  receiptSeeds w program (AccountView.dataPtr f + 117) number (AccountView.keyPtr p)
   DecisionGov.Adapter.identities v e f s t
 
 def handleAdd (input : Ptr) : SolanaM Unit :=
@@ -189,7 +233,9 @@ def handleRevoke (input : Ptr) : SolanaM Unit :=
 def rows : CheckedDispatch.OpcodeRows :=
   [(ADD_TARGET, handleAdd), (SET_WEIGHT, handleParameter), (SET_RATE, handleParameter), (VETO, handleRevoke)]
 
-def dispatch (input : Ptr) : SolanaM Unit :=
+def dispatch (input : Ptr) : SolanaM Unit := do
+  if (← Input.numAccounts input) == 3 then
+    return ← reserveReceipt input
   CheckedDispatch.exactly count (fun i => do
     authenticate i
     unroll_entry (CheckedDispatch.dispatchRows rows Err.invalidInstructionData i)) Err.invalidArgument input

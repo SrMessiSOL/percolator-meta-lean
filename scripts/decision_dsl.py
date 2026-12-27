@@ -1,4 +1,4 @@
-"""Compare the dispatch producer with DecisionGov.so on synthetic direct calls.
+"""Compare both producers on common calls, then test dispatch receipt identity.
 
 LiteSVM sigverify is off so the two signer flags normally supplied by Squads
 can be varied independently. The signed market and consumer tests are in
@@ -12,7 +12,7 @@ from struct import pack
 from solders.transaction_status import (InstructionErrorFieldless as Err,
                                         TransactionErrorInstructionError)
 
-from governance import commit, second_ballot
+from governance import bind_output, commit, receipt_key, second_ballot
 from replay_sbf import (Account, AccountMeta, BALANCE, FailedTransactionMetadata,
                         Instruction, LiteSVM, Message, NAMES, PAYER, PROPOSAL, Pubkey,
                         ROOT, SLOT, Transaction, check, read_fixture, replace_byte)
@@ -22,14 +22,16 @@ REWARD_PROGRAM = bytes([93])*32
 ZERO = bytes(32)
 
 
-def action(op, value=500, deadline=DEADLINE, kind=1):
+def action(op, value=500, deadline=DEADLINE, kind=1, number=7):
     f = read_fixture()
+    bind_output(f, receipt_key(f, number))
+    f['futarchyData'] = f['futarchyData'][:8] + pack('<I', number) + f['futarchyData'][12:]
     subject = ZERO if op == 2 else f['target']
     payload = bytes([op]) + subject + pack('<QQ', value, deadline)
     if op == 0:
         payload += bytes([kind]) + REWARD_PROGRAM
     commit(f, payload)
-    receipt = PROPOSAL.pack(b'GVRP', 1, op, kind if op == 0 else 0, 0, f['dao'], 7, subject,
+    receipt = PROPOSAL.pack(b'GVRP', 1, op, kind if op == 0 else 0, 0, f['dao'], number, subject,
                             REWARD_PROGRAM if op == 0 else ZERO, value, SLOT, 0, 0)
     return f, receipt
 
@@ -76,11 +78,12 @@ def bank(path, program):
 def run(candidate):
     program = Pubkey.from_bytes(read_fixture()['program'])
     banks = [bank(ROOT/'build'/'DecisionGov.so', program), bank(candidate, program)]
-    total = accepted = 0
+    total = accepted = direct = direct_accepted = 0
 
     def case(label, f, *, expect=None, output=bytes(144), wrong_owner=None,
-             unsigned=None, readonly=False, shape=None, repeat=False):
-        nonlocal total, accepted
+             unsigned=None, readonly=False, shape=None, repeat=False,
+             typed=False, retain=False, protect=()):
+        nonlocal total, accepted, direct, direct_accepted
         keys = {name: Pubkey.from_bytes(f[name]) for name in NAMES}
         owners = [ZERO, ZERO, f['metaOwner'], f['squadsOwner'], f['squadsOwner'], f['program']]
         data = [b'', b'', f['futarchyData'], f['squadsData'], f['transactionData'], output]
@@ -94,9 +97,15 @@ def run(candidate):
             metas[1] = metas[0]
         ix = Instruction(program, f['ixData'], metas)
         observations = []
-        for vm in banks:
+        for vm in banks[1:] if typed else banks:
+            protected = [vm.get_account(k) for k in protect]
+            check(all(k not in keys.values() and state is not None
+                      for k, state in zip(protect, protected)), label + ': uninitialized control')
             if not repeat:
                 for n, owner, raw in zip(NAMES, owners, data, strict=True):
+                    if retain and n == 'output':
+                        check(vm.get_account(keys[n]).data == output, label + ': wrong prior state')
+                        continue
                     key = Pubkey.default() if n == wrong_owner else Pubkey.from_bytes(owner)
                     vm.set_account(keys[n], Account(BALANCE, raw, key, False, 42))
             before = [vm.get_account(k) for k in keys.values()]
@@ -117,7 +126,12 @@ def run(candidate):
             if expect is not None:
                 desired[-1] = Account(BALANCE, expect, program, False, before[-1].rent_epoch)
             check(after == desired, label + ': unexpected write or receipt')
+            check(protected == [vm.get_account(k) for k in protect], label + ': changed other receipt')
             observations.append((failed, before, after))
+        if typed:
+            direct += 1
+            direct_accepted += int(expect is not None)
+            return
         check(observations[0] == observations[1], label + ': different bank observations')
         total += 1
         accepted += int(expect is not None)
@@ -177,7 +191,7 @@ def run(candidate):
         case('unpublished veto', g)
         for offset, value in [(0, 0), (4, 0), (5, 3), (8, receipt[8] ^ 1), (40, 0), (40, 6)]:
             case('invalid veto receipt', g, output=replace_byte(receipt, offset, value))
-        for offset, value in [(1, 0), (33, 6)]:
+        for offset, value in [(1, g['ixData'][1] ^ 1), (33, 6)]:
             case('different veto reference', committed(g, offset, value), output=receipt)
         late = g.copy()
         commit(late, g['ixData'][:41] + pack('<Q', SLOT))
@@ -189,6 +203,40 @@ def run(candidate):
         case('unsigned veto', g, output=receipt, unsigned='ephemeral')
         print(f'PASS  {name} and veto: {total-start} matching records')
     print(f'PASS  {total} direct records, {accepted} accepted, {total-accepted} rejected with rollback')
+
+    # These stateful cases keep the prior receipt intact. Rebind *all* keys,
+    # including the instruction stored by Squads, to isolate PDA validation.
+    for op in range(3):
+        f, receipt = action(op)
+        key = receipt_key(f, 7)
+        case('canonical publication', f, typed=True, expect=receipt)
+        alternate = f.copy()
+        bind_output(alternate, Pubkey.from_bytes(bytes([0x8d])*32))
+        case('fully rebound second publication', alternate, typed=True, protect=(key,))
+        case('fully rebound veto on a copy', veto(alternate), typed=True,
+             output=receipt, protect=(key,))
+        wrong_number = f.copy()
+        bind_output(wrong_number, receipt_key(f, 8))
+        case('publish under a different proposal number', wrong_number, typed=True, protect=(key,))
+        case('use veto decision number as receipt seed', veto(wrong_number), typed=True,
+             output=receipt, protect=(key,))
+        case('replace prior action', action((op+1) % 3)[0], typed=True, retain=True, output=receipt)
+        revoked = replace_byte(receipt, 4, 2)
+        case('revoke original receipt', veto(f), typed=True, retain=True,
+             output=receipt, expect=revoked)
+        case('repeat canonical veto', veto(f), typed=True, retain=True, output=revoked)
+        case('republish after veto', f, typed=True, retain=True, output=revoked)
+        case('replace action after veto', action((op+1) % 3)[0], typed=True,
+             retain=True, output=revoked)
+
+    protected = []
+    for number in (1, 2, 0xffffffff):
+        f, receipt = action(2, number=number)
+        case('different decision in the same DAO', f, typed=True, protect=protected, expect=receipt)
+        case('single-use decision', f, typed=True, retain=True, output=receipt, protect=protected)
+        protected.append(receipt_key(f, number))
+    print(f'PASS  {direct} dispatch-only records, {direct_accepted} accepted, '
+          f'{direct-direct_accepted} rejected with rollback')
 
 
 if __name__ == '__main__':

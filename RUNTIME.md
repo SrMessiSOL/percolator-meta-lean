@@ -128,9 +128,12 @@ Run the following after building the Rust reference programs and fetching the Sq
 python -Bs scripts/insurance_v16.py "$CARGO_TARGET_DIR/deploy" --setup --fresh --continuous
 python -Bs scripts/insurance_loss.py "$CARGO_TARGET_DIR/deploy"
 python -Bs scripts/insurance_custody.py "$CARGO_TARGET_DIR/deploy"
+python -Bs scripts/twap_authorities.py "$CARGO_TARGET_DIR/deploy"
 ```
 
 ## Dispatch compatibility
+
+The [history proof](GOVERNANCE.md) uses the same pinned checkout and cache. Add `--modules-only` to the Node command below to check the theorems without emitting either binary.
 
 The dispatch job builds only the governance producer and Incentives consumer for [Percolator Lean at 26b0e06](https://github.com/aeyakovenko/percolator-lean/tree/26b0e06d26e6dd5a732229a7dab22d486603645c). It uses that checkout's [LeanSVM at dea58df](https://github.com/aeyakovenko/lean-svm/tree/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5). It retains the four-program regression profile at 8504f03 separately.
 
@@ -145,7 +148,7 @@ python -Bs scripts/governance_scope.py build/dispatch-profile
 
 | Program | Entry | SHA-256 |
 |---|---|---|
-| [Typed producer](dispatch/Percolator/GovernanceModule.lean) | `Percolator.GovernanceModule.dispatch` | `69a31685886e8609f89f4c1b42d326ddd1347bc0cc6aa2ff5ccef6b5bf85ed95` |
+| [Typed producer](dispatch/Percolator/GovernanceModule.lean) | `Percolator.GovernanceModule.dispatch` | `6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26` |
 | Upstream consumer | `Percolator.Incentives.entry` | `c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490` |
 
 The build verifies the consumer against upstream's manifest. Both binaries are checked before the [decision and veto tests](INTEGRATION.md). The producer uses standard LeanSVM compilation. The comparison emitter does not generate a kernel certificate. These tests do not exercise the new revision's Core and Insurance programs or migrate coin-voting accounts.
