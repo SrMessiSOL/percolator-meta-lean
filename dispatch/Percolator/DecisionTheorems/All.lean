@@ -1,6 +1,9 @@
 import Percolator.DecisionTheorems.Actions
 import Percolator.DecisionTheorems.Examples
 import Percolator.DecisionTheorems.Entry
+import Percolator.DecisionTheorems.Authentication
+import Percolator.DecisionTheorems.Receipt
+import Percolator.DecisionTheorems.Reservation
 import Percolator.DecisionTrace
 
 namespace DecisionGov.Promises
@@ -8,12 +11,23 @@ namespace DecisionGov.Promises
 theorem decisions_keep_promises : DecisionPromises :=
   ⟨whoCan, effect, counts, action_examples whoCan⟩
 
+theorem authentication_uses_receipt : AuthenticationAddress :=
+  authenticationAddress receiptBound
+
+theorem reservation_keeps_promises : Reservation :=
+  reservationEffect receiptBound
+
 end DecisionGov.Promises
 
 open Lean in
 run_cmd do
   for thm in #[``DecisionGov.Promises.decisions_keep_promises,
       ``DecisionGov.Promises.requiresAuthentication,
+      ``DecisionGov.Promises.authenticationFrame,
+      ``DecisionGov.Promises.authentication_uses_receipt,
+      ``DecisionGov.Promises.canonicalCheck,
+      ``DecisionGov.Promises.receiptBound,
+      ``DecisionGov.Promises.reservation_keeps_promises,
       ``DecisionGov.History.adapterGovernanceKeeps] do
     for ax in (← Lean.collectAxioms thm) do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do

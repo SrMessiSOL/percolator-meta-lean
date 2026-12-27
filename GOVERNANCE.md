@@ -52,7 +52,21 @@ The [build](scripts/incentives.cjs) verifies the pinned source and the extracted
 
 The handler case requires `AgaveTxBounds` and a successful execution of `CheckedDispatch.dispatchRows` in Lean-SVM's transaction model. For publications, `AddressChecked` requires that the receipt key match the address derived from the DAO and number in the raw market data. A veto uses an existing live receipt and needs no new address premise.
 
-The [entry proof](dispatch/Percolator/DecisionTheorems/Entry.lean) connects the outer wrapper to the state returned by authentication. Each decision row enforces the account count. Proving that the authentication scratch state is equivalent to a fresh serialized attempt, and verifying the address derivations, remain separate obligations. The trace models a reservation by requiring empty data before, a blank header after and unchanged proposal views elsewhere. Failed and unrelated calls must preserve the proposal view. The theorem does not verify the System CPI, external programs, compiler, validator or liveness.
+### What a successful reservation guarantees
+
+[Reservation](dispatch/Percolator/DecisionAudit/Reservation.lean) starts at the three-account `dispatch` entry. It covers any successful reservation in the lean-svm transaction model. The sponsor must sign, the destination must be a different, empty System account and all inner calls must go to System. The reservation charges only the rent shortfall calculated from the modeled rent sysvar, including when the address was prefunded. At instruction commit the adapter owns a blank 144-byte receipt. All other accounts except the payer retain their contents.
+
+The [receipt check](dispatch/Percolator/DecisionAudit/Receipt.lean) derives the address from the tag `gvrp`, the DAO and the eight little-endian bytes of a proposal number in 1 through 4,294,967,295. The [proof](dispatch/Percolator/DecisionTheorems/Receipt.lean) decodes the actual seed table and applies the runtime's canonical address specification. The [reservation proof](dispatch/Percolator/DecisionTheorems/Reservation.lean) discharges the buffer and input bounds using the serialized transaction, then applies the lean-svm record creation theorem. These are necessary conditions and effects of success. We have not proved that every valid reservation succeeds.
+
+### What authentication preserves
+
+The [entry proof](dispatch/Percolator/DecisionTheorems/Entry.lean) connects the outer wrapper to the state returned by authentication. The [authentication proof](dispatch/Percolator/DecisionTheorems/Authentication.lean) restricts changes to memory to two scratch buffers totaling 320 bytes in the Lean runtime model. Account and instruction bytes, clock slot and CPI records are preserved. This is distinct from the compiler's reported sBPF stack frame.
+
+[AuthenticationAddress](dispatch/Percolator/DecisionAudit/Authentication.lean) relates a successful guard to the original serialized input. The proposal must hold 354 bytes, the Squads approval at least 102, the vault transaction at least 391 and the receipt exactly 144. The key must be canonical for the market's DAO. Publication uses the market's proposal number. A veto uses the earlier number in the receipt, so a new veto ballot cannot redirect the receipt to its own number. These size requirements on successful calls do not check every binary read on every execution path.
+
+### Remaining scope
+
+The history argument still uses the `AddressChecked` predicate and models reservations as transitions. It assumes failed and unrelated calls preserve the proposal view. Connecting the handler after authentication to the proof on a freshly serialized call requires a further equivalence proof. The [shared address check](dispatch/Percolator/DecisionAudit/Addresses.lean) compares the original key with the runtime's canonical address for the bytes decoded from its seed descriptors and saves the corresponding bump. Testing still covers the mapping from each of the six external MetaDAO and Squads seed tables to its intended fields. We rely on the lean-svm semantics for System and PDA operations. The [compiler report](results/governance-certification.txt) separates ELF refinement from the open read-bounds check. The runtime proofs do not certify Agave, the external programs or the economics of the markets.
 
 Use a fresh program ID or separately establish that its existing records satisfy the initial invariant. No migration of old receipts is provided.
 
