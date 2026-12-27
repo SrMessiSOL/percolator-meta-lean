@@ -79,11 +79,17 @@ COMPARE = {
         "require_bounded_share_rounding_with_virtual_offset", "wide_mul_div_rem",
         "wide_mul_div_floor", "wide_mul_div_ceil", "mul_div_floor", "decode_u40", "encode_u40",
         "share_generation_parts", "encode_share_generation", "insurance_virtual_shares", "payout",
+        "insurance_domain_balances", "insurance_deposit_domain_delta", "insurance_withdraw_domain_delta",
+        "insurance_withdrawal_plan", "begin_fully_impaired_recapitalization", "rescale_insurance_shares",
+        "mint_insurance_shares_with_capacity", "move_position_to_current_share_generation",
+        "read_u8", "read_u64", "require_full_exit_snapshot", "pool_seeds_full", "position_seeds",
+        "Pool::serialize", "Pool::deserialize", "Pool::is_insurance", "Pool::owner_claims_cleared",
+        "PoolSeedBytes::new", "PoolSeedBytes::signer_seeds", "Position::serialize", "Position::deserialize",
     },
     "twap-program": {"cmp_bid", "cmp_rate", "wide_product", "mul_div_floor",
                      "slot_off", "book_rd_key", "book_rd_u128", "book_rd_u64", "book_wr_u128",
                      "as_u64","gcd_u64"},
-    "percolator-accounting": {"balanced_insurance_domains"},
+    "percolator-accounting": {"balanced_insurance_domains", "plan_insurance_withdrawal_to_domains"},
     "genesis-vote": {"vote_weight"},
     "distribution": {"entry_offset"},
     "setup": {"raw_supply"},
@@ -99,7 +105,7 @@ GAP = {
     "residual-distributor": "Verify live and archived portfolio bindings against real engine layouts and implement account execution for registration, crystallization, freeze and claim.",
     "setup": "Run the Lean-generated initialization plan against a bank and compare instruction bytes.",
     "sim": "Replay the original farm scenarios against the same market and token accounts.",
-    "subledger": "The executable supports vote locks and two principal checks. Bind the deposit, withdrawal and handoff plans to live token and engine CPIs. A 96-byte position has no persistent lock bit.",
+    "subledger": "The executables cover locks, principal checks and a [v16 insurance profile](../RUNTIME.md#insurance-pool) at par. Losses, surplus, share resets, legacy exits and the TWAP handoff still need runtime coverage. A 96-byte position has no persistent lock bit.",
     "twap": "Check PDA derivations, instruction bytes and bid transitions against the pinned client.",
     "twap-program": "The executable covers four Squads-controlled setters. Further work includes custody handoffs, escrow, token movement, settlement and shutdown on the runtime.",
 }
@@ -300,6 +306,14 @@ RUNTIME = {
     "twap-program": ("twap", {"process_reconfigure", "process_set_reserved_floor",
                              "process_set_reserve", "process_set_bid_fee"}),
 }
+INSURANCE_RUNTIME = {
+    "process_init_insurance_pool": "InsuranceSetup",
+    "process_accept_operator": "InsuranceSetup",
+    "process_insurance_deposit": "InsurancePoolProgram",
+    "process_insurance_withdraw": "InsurancePoolProgram",
+    "process_insurance_withdraw_full": "InsurancePoolProgram",
+    "process_insurance_withdraw_impl": "InsurancePoolProgram",
+}
 
 LEVELS = ("Compared", "Model", "Part", "Alternate", "Missing")
 
@@ -325,6 +339,9 @@ def generate(repo):
                           f" · [test](../results/{program}-sbf.txt)")
             if program == "market":
                 reference += " · [v16](../results/market-v16.txt)"
+        if crate == "subledger" and symbol in INSURANCE_RUNTIME:
+            reference += (f" · [sBPF](../DecisionGov/{INSURANCE_RUNTIME[symbol]}.lean)"
+                          " · [test](../results/insurance-v16.txt)")
         rows[crate].append((level, f"| {loc} | {path.split('/', 1)[1]} L{line} | {level} | {reference} |"))
     if errors:
         raise ValueError("\n" + "\n".join(errors))

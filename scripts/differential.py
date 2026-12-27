@@ -11,7 +11,7 @@ from parity import PIN, ROOT, COMPARE, V16_COMPARE, source_functions
 repo = Path(sys.argv[1]).resolve()
 wanted = {
     'market-controller/src/lib.rs': ['admin_tag_allowed'],
-    'percolator-accounting/src/lib.rs': ['balanced_insurance_domains'],
+    'percolator-accounting/src/lib.rs': sorted(COMPARE['percolator-accounting']),
     'genesis-vote/src/lib.rs': ['vote_weight'],
     'distribution/src/lib.rs': ['entry_offset'],
     'setup/src/lib.rs': ['raw_supply'],
@@ -44,6 +44,23 @@ if compared != {(c, fn) for c, names in COMPARE.items() for fn in names}:
 # constants. Compare error vs success, not specific ProgramError discriminants.
 sublib = (repo/'subledger/src/lib.rs').read_text(encoding="utf8")
 constants = re.findall(r"^const (?:POOL_SIZE\w*|POSITION_SIZE\w*|POLICY_PRINCIPAL|POLICY_WITH_SURPLUS|U40_MAX|SHARE_GENERATION_BITS|SHARE_GENERATION_MASK|VIRTUAL_SHARE_SCALE_LIMIT|VIRTUAL_SHARES): [^;]+;", sublib, re.MULTILINE)
+constants += re.findall(r'^(?:pub )?const (?:POOL_DISC|POSITION_DISC|OWN_VAULT_\w+|POOL_SHARE_GENERATION_OFF|'
+                        r'POS_TERMINAL_RETURN(?:ED|_SLOT)_OFF|DOMAIN_BACKING): .*?;$', sublib, re.MULTILINE)
+
+
+def rust_type(src, name):
+    """Keep the pinned fields for the native state codecs and debit planner."""
+    match = re.search(r"^(?:pub )?(?:struct|enum) " + name + r" \{.*?^\}", src, re.M | re.S)
+    if not match:
+        raise ValueError("Rust type missing: " + name)
+    return match.group()
+
+
+accounting = (repo/'percolator-accounting/src/lib.rs').read_text(encoding='utf8')
+types = '\n'.join(rust_type(sublib, t) for t in ('Pool', 'Position', 'PoolSeedVersion', 'PoolSeedBytes'))
+account_types = '\n'.join('#[allow(dead_code)]\n#[derive(Debug, Clone, Copy)]\n' + rust_type(accounting, t)
+                          for t in ('ReadError', 'InsuranceDomainBalance', 'InsuranceAssetBalance',
+                                    'InsuranceWithdrawalPlan'))
 preamble = "\n".join(constants) + """
 use std::cmp::Ordering;
 enum SurplusError { InvalidBid, ArithmeticOverflow }
@@ -65,6 +82,18 @@ fn opt64(x:Option<u64>) -> String { opt(x.map(u128::from)) }
 """
 for path, names in wanted.items():
     code = '\n'.join(parts[path, name] for name in names)
+    if path == 'percolator-accounting/src/lib.rs':
+        code = ('mod percolator_accounting {\n' + account_types + '\n' + code + '\n}\n'
+                'use percolator_accounting::{balanced_insurance_domains, InsuranceWithdrawalPlan};')
+    if path == 'subledger/src/lib.rs':
+        items = [types]
+        for name in names:
+            body = parts[path, name]
+            if '::' in name:
+                body = 'impl ' + name.split('::')[0] + ' {\n' + body + '\n}'
+            items.append(body)
+        items.append((ROOT/'scripts/insurance_reference.rs').read_text(encoding='utf8'))
+        code = '\n'.join(items)
     if path == 'twap/src/math.rs':
         code = 'mod twap { use super::{Amount,Slot};\n' + code + '\n}'
     if path == 'twap-program/src/lib.rs':
@@ -102,6 +131,7 @@ pub fn emit(t:u128,b:u128,d:u128) {
 source = preamble + """
 fn opt(x: Option<u128>) -> String { x.map_or("-".to_string(), |v|v.to_string()) }
 fn main() {
+    insurance_tests();
     auction::book_tests();
     for t in 0..=255 { println!("{}", admin_tag_allowed(t)); }
     for n in 0..=300 {
@@ -180,6 +210,11 @@ def compare(reference, lean_script):
 
 
 rows = compare(rs, 'Differential.lean')
+# Pin the fixture sizes so deleting the same group in both drivers still fails.
+# Accounts and seeds, domain planning, and generation updates respectively.
+insurance_rows = 203 + 14 * (7 + 9 * 9) + 10 * 7 * (7 + 10)
+if rows != 4021 + insurance_rows:
+    raise SystemExit('Unexpected differential fixture count')
 v16_rows = compare(ROOT/'scripts/v16_reference.rs', 'V16Differential.lean')
 if v16_rows != 9 * 31:
     raise SystemExit('Unexpected v16 output count')

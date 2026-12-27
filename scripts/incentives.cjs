@@ -10,7 +10,7 @@ const check=(cwd,ref)=>{
   const git=(args)=>execFileSync('git',['-c','safe.directory='+cwd.replaceAll('\\','/'),...args],{cwd,encoding:'utf8'}).trim()
   if(git(['rev-parse','HEAD'])!==ref||git(['status','--porcelain','--untracked-files=no']))throw Error('wrong pin or changes: '+cwd)
 }
-check(root,current?'f13fe87c8ec181dae717e2c262d80cbbc3b2a324':'8504f03c9fceba94c1f2bf6dcb0d2b74b3236329')
+check(root,current?'26b0e06d26e6dd5a732229a7dab22d486603645c':'8504f03c9fceba94c1f2bf6dcb0d2b74b3236329')
 check(svm,current?'dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5':'f2dc7945dbd2af8a30c18a4a1fa6e33911d49995')
 const mods=new Map()
 function walk(name){

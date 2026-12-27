@@ -10,6 +10,7 @@ import DecisionGov.Receipt
 import DecisionGov.NoWinner
 import DecisionGov.Accounting
 import DecisionGov.Subledger
+import DecisionGov.InsurancePar
 import DecisionGov.MetaWire
 import DecisionGov.Controller
 import DecisionGov.Setup
@@ -143,3 +144,16 @@ import DecisionGov.MarketProgram
 #print axioms DecisionGov.NoWinner.history_preserves
 #print axioms DecisionGov.NoWinner.no_late_winner
 #print axioms DecisionGov.NoWinner.withdraw_after_retract
+#print axioms DecisionGov.InsurancePar.deposit_balanced
+#print axioms DecisionGov.InsurancePar.deposit_delta
+#print axioms DecisionGov.InsurancePar.deposit_inventory
+#print axioms DecisionGov.InsurancePar.withdraw_net
+#print axioms DecisionGov.InsurancePar.withdraw_balanced
+#print axioms DecisionGov.InsurancePar.withdraw_delta
+#print axioms DecisionGov.InsurancePar.withdraw_inventory
+#print axioms DecisionGov.InsurancePar.withdrawal_settles
+#print axioms DecisionGov.InsurancePar.virtual_ratio
+#print axioms DecisionGov.InsurancePar.mint_at_par
+#print axioms DecisionGov.InsurancePar.redeem_at_par
+#print axioms DecisionGov.InsurancePar.shares_conserved
+#print axioms DecisionGov.InsurancePar.share_limbs

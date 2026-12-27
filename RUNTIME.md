@@ -1,11 +1,13 @@
 # Signed runtime tests
 
-The [Rust inventory](PORTING.md) counts functions. This page counts the eight original instruction handlers exercised in three separately compiled programs. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
+The [Rust inventory](PORTING.md) counts functions. This page counts 13 original instruction tags exercised in four separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
 
 | Program | Original tag | Test evidence |
 |---|---|---|
 | Subledger | 6 | Both signers must authorize a position lock change. The test compares the entire account after success and after rejection. |
 | Subledger | 10, 11 | A pool with no remaining owner claims and a principal-backed pool have separate predicates. The program checks the canonical key and bump for all seven seed schemes. |
+| Subledger insurance | 3, 7 | Create a current 272-byte Genesis pool with an explicit schedule and transfer all three insurance and administration roles to its PDA. |
+| Subledger insurance | 4, 5, 13 | Fund a new or existing position and redeem part or all of the principal. Tag 13 binds the signature to the expected principal and last deposit slot. |
 | TWAP | 2 | The auction share plus savings cannot exceed 10,000 bps. Reconfiguration clears the auction split carry and keeps the other two digits. |
 | TWAP | 4 | After the initial floor is set, only unchanged or higher values are accepted. Returning to the unset sentinel fails. |
 | TWAP | 6, 12 | The book must belong to this config. A zero reserve denominator and a bid fee increase are rejected. |
@@ -17,7 +19,7 @@ The [Rust inventory](PORTING.md) counts functions. This page counts the eight or
 - [TWAP](results/twap-sbf.txt) runs a signed eight-swap history in each of two separate MetaDAO v0.6.0 banks. Approval allows Squads to set the floor. A negative vote leaves the original floor unchanged. Another 53 proposals use an independent one-member test multisig. These test the four setters and replay protection, not a real DAO's voting or timelock policy.
 - [Controller CI](results/market-sbf.txt) uses [InitProbe](DecisionGov/InitProbeProgram.lean) to record the received keys and body. One case deliberately fails after writing so that the test can verify rollback. A [separate comparison](results/market-v16.txt) initializes a market using the Rust v16 engine. The Lean Core trading experiments use a separate program and account format.
 
-All three programs support a subset of the original wire format. The tests compare observable state and acceptance or rejection, without assuming exact Solana error numbers. Unsupported tags are rejected. Some account alias combinations are deliberately outside the implemented subset.
+The programs support a subset of the original wire format. The tests compare observable state and acceptance or rejection, without assuming exact Solana error numbers. Unsupported tags are rejected. Some account alias combinations are deliberately outside the implemented subset.
 
 ## Reproduce with the original compiler
 
@@ -27,7 +29,7 @@ Install the versions pinned in [Verify](.github/workflows/verify.yml). From the 
 node scripts/test.mjs
 node scripts/compile.mjs
 export LEAN_PATH="$PWD/build/test"
-for target in subledger twap market initprobe; do
+for target in subledger twap market initprobe insurance-pool; do
   lean -DwarningAsError=true --run scripts/emit-meta.lean "$target"
 done
 python -Bs scripts/fixtures.py --download
@@ -67,7 +69,7 @@ python -Bs scripts/market_v16.py --program build/v16/target/deploy/percolator_pr
 | Subledger | 265 | 201 | Pool and, on lock instructions, position |
 | TWAP | 75 | 56 | Configuration and bid book |
 
-The TWAP count includes Squads replays and blocked execution after a failed vote. Some refusals occur before the inner instruction runs. These counts describe transaction outcomes, including repeated inputs. They do not increase the 87 functions in the differential inventory. The tests exclude numeric error codes, transaction fees and compute units from the comparison.
+The TWAP count includes Squads replays and blocked execution after a failed vote. Some refusals occur before the inner instruction runs. These counts describe transaction outcomes, including repeated inputs. They do not increase the 109 functions in the differential inventory. The tests exclude numeric error codes, transaction fees and compute units from the comparison.
 
 To reproduce after the preceding v16 build, use the clean Rust checkout from the [inventory](PORTING.md) as `build/original`. [prepare_reference.py](scripts/prepare_reference.py) copies the pinned sources into a new workspace, limits the members to the three programs and accounting, drops dev dependencies and replaces the original machine-local dependency URL with the same v16 revision. Cargo updates the engine lockfile copy for these members before building with the locked graph. Run only with binaries from a trusted build. The local harness reports their hashes and does not authenticate arbitrary files.
 
@@ -82,9 +84,33 @@ export LEAN_PATH="$PWD/build/test"
 python -Bs scripts/compare_programs.py "$CARGO_TARGET_DIR/deploy"
 ```
 
+## Insurance pool
+
+[InsurancePool.so](build/InsurancePool.so) is a separate build of the Subledger insurance instructions. [The replay](scripts/insurance_v16.py) loads either this program or the original Rust Subledger at the same program address. Each local bank uses the original Rust v16 market engine and SPL Token. No second governance token is created by the insurance instructions.
+
+The continuous case initializes a one-asset market, creates a Genesis pool and moves the insurance authority, insurance operator and asset administrator roles to its PDA. Two owners open positions with signed deposits. The first withdraws five atoms, the second exits, and the first then closes at the deposit deadline with a signed principal and slot snapshot. This case starts without pool or position accounts. It uses disposable mints, initialized collateral token accounts and test lamports.
+
+| Step | First owner's principal | Second owner's principal | Total vault atoms |
+|---|---:|---:|---:|
+| First deposit | 35,184,372,088,955 | 0 | 35,184,372,088,955 |
+| Second deposit | 35,184,372,088,955 | 1,001 | 35,184,372,089,956 |
+| Partial exit | 35,184,372,088,950 | 1,001 | 35,184,372,089,951 |
+| Second owner exits | 35,184,372,088,950 | 0 | 35,184,372,088,950 |
+| First owner closes | 0 | 0 | 0 |
+
+At par each atom corresponds to 1,000,000 share units. The first deposit exercises both words of the 128-bit share field. The withdrawal instruction debits the long side first. If the short side must also contribute, the program withdraws through the desired short debit and returns the excess to long before paying the owner. [Thirteen Lean theorems](DecisionGov/InsurancePar.lean) cover the integer calculations and conservation laws. The proofs assume successful transfers. They do not certify the compiled binary.
+
+The [program](DecisionGov/InsurancePoolProgram.lean) accepts a restricted profile. It requires a current 272-byte pool, a new or current 120-byte position, asset zero, the principal policy, generation zero, balanced budgets and no loss, surplus, reservations or open exposure. New PDAs use the rent sysvar with a 1.0 or 2.0 threshold. Pool initialization requires an explicit deposit window. Existing positions must match their principal at par. **An unsupported market change can block an exit.** This profile is for local tests only. It does not implement impaired withdrawals, recapitalization, old account migrations, return after finalization or transfer of custody to TWAP.
+
+Run the following after building the Rust reference programs above. The [insurance workflow](.github/workflows/verify.yml) needs only the engine and Subledger binaries. [The test log](results/insurance-v16.txt) distinguishes Rust comparisons from Lean-only scope checks using edited fixtures.
+
+```sh
+python -Bs scripts/insurance_v16.py "$CARGO_TARGET_DIR/deploy" --setup --fresh --continuous
+```
+
 ## Dispatch compatibility
 
-The second job builds only the governance producer and Incentives consumer for [Percolator Lean at f13fe87](https://github.com/aeyakovenko/percolator-lean/tree/f13fe87c8ec181dae717e2c262d80cbbc3b2a324). It uses that checkout's [LeanSVM at dea58df](https://github.com/aeyakovenko/lean-svm/tree/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5). It retains the four-program regression profile at 8504f03 separately.
+The dispatch job builds only the governance producer and Incentives consumer for [Percolator Lean at 26b0e06](https://github.com/aeyakovenko/percolator-lean/tree/26b0e06d26e6dd5a732229a7dab22d486603645c). It uses that checkout's [LeanSVM at dea58df](https://github.com/aeyakovenko/lean-svm/tree/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5). It retains the four-program regression profile at 8504f03 separately.
 
 With both clean checkouts at the indicated revisions and the same external fixtures available, run
 

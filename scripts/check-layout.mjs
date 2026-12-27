@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 const repo = resolve(process.argv[2] || '../percolator-lean')
 const current = process.argv.includes('--dispatch')
-const rev = current ? 'f13fe87c8ec181dae717e2c262d80cbbc3b2a324' : '8504f03c9fceba94c1f2bf6dcb0d2b74b3236329'
+const rev = current ? '26b0e06d26e6dd5a732229a7dab22d486603645c' : '8504f03c9fceba94c1f2bf6dcb0d2b74b3236329'
 const read = file => execFileSync('git',
   ['-c','safe.directory='+repo.replaceAll('\\','/'),'show',rev+':Percolator/'+file+'.lean'],
   {cwd:repo,encoding:'utf8'})

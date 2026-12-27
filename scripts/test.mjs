@@ -35,7 +35,7 @@ for (const m of ['Types','Sha256','Keccak256','Blake3','Ed25519','Runtime','Inpu
 }
 for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Strategy','Escrow','Insured','Insurance','Receipt','NoWinner','Adapter','Fixture','Replay','Accounting','Subledger','MetaWire','LegacyDistribution','LegacyVote','LegacyBallot','PoolMath','AccountWire','Controller','Setup','Rewards','Twap','V16','BidBook','Auction',
   'SubledgerWire','PoolFlow','ControllerWire','RewardWire','TwapWire','BookWire','BookExecution','PoolExit','TwapCustody','SubledgerProgram','TwapProgram','MarketProgram','InitProbeProgram',
-  'Percolator/GovernanceModule','']) {
+  'InsurancePar','InsurancePoolProgram','InsuranceSetup','InsuranceProgram','Percolator/GovernanceModule','']) {
   const n=m.includes('/') ? m : m ? 'DecisionGov/'+m : 'DecisionGov'
   run('lean',['-DwarningAsError=true','-o',resolve(build,n+'.olean'),n+'.lean'])
   console.log('OK  '+n)

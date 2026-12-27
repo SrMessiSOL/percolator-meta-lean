@@ -44,10 +44,10 @@ jobs:
           node scripts/compile.mjs
           node scripts/compile.mjs --escrow
           export LEAN_PATH="$PWD/build/test"
-          for target in subledger twap market initprobe; do
+          for target in subledger twap market initprobe insurance-pool; do
             lean -DwarningAsError=true --run scripts/emit-meta.lean "$target"
           done
-          git diff --exit-code -- build/DecisionGov.so build/GenesisEscrow.so build/Subledger.so build/Twap.so build/Market.so build/InitProbe.so
+          git diff --exit-code -- build/DecisionGov.so build/GenesisEscrow.so build/Subledger.so build/Twap.so build/Market.so build/InitProbe.so build/InsurancePool.so
 
       - name: Compare pinned Rust functions and check the original Lean consumer
         run: |
@@ -75,6 +75,49 @@ jobs:
         run: |
           python -Bs scripts/verify.py --with-lean --with-percolator
           python -Bs scripts/governance.py --profile build/decision-profile
+
+  insurance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Solana build tools
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --location --retry 3 --output solana.tar.bz2 \
+            https://github.com/anza-xyz/agave/releases/download/v3.1.14/solana-release-x86_64-unknown-linux-gnu.tar.bz2
+          echo '06f97c065cc977cbec2f13ffc9bc9d3b92fef485431fcb370a269de69532ef51  solana.tar.bz2' | sha256sum --check
+          tar -xjf solana.tar.bz2
+          echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
+          curl --fail --location --retry 3 --output tools.tar.bz2 \
+            https://github.com/anza-xyz/platform-tools/releases/download/v1.52/platform-tools-linux-x86_64.tar.bz2
+          echo '8b3861e93daf085ec12b65c4fac374d9bec4587a3de16871da6b08ab0c1d907e  tools.tar.bz2' | sha256sum --check
+          tools="$HOME/.cache/solana/v1.52/platform-tools"
+          mkdir -p "$tools"
+          tar -xjf tools.tar.bz2 -C "$tools"
+          test -x "$tools/rust/bin/rustc"
+      - name: Build the pinned v16 engine and Rust subledger
+        run: |
+          git init -q build/v16
+          git -C build/v16 fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-prog.git da64be639168b496833dd4c701607a94fcb06b6c
+          git -C build/v16 checkout --quiet --detach FETCH_HEAD
+          git init -q build/original
+          git -C build/original fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-meta.git d1a147cc36d3302fc2115d77a8adae7b4fa87241
+          git -C build/original checkout --quiet --detach FETCH_HEAD
+          python -Bs scripts/prepare_reference.py build/original build/v16 build/rust-meta
+          export CARGO_TARGET_DIR="$PWD/build/v16/target"
+          cargo build-sbf --manifest-path build/v16/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
+          cargo metadata --manifest-path build/rust-meta/Cargo.toml --format-version 1 > /dev/null
+          cargo build-sbf --manifest-path build/rust-meta/subledger/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
+      - name: Compare signed insurance transactions in LiteSVM
+        run: |
+          python -m pip install --only-binary=solders solders==0.29.0
+          python -Bs scripts/insurance_v16.py build/rust-elf --setup --fresh --continuous
 
   dispatch:
     runs-on: ubuntu-24.04
@@ -109,7 +152,7 @@ jobs:
       - name: Fetch the dispatch revision and its pinned compiler
         run: |
           git init -q build/percolator-dispatch
-          git -C build/percolator-dispatch fetch --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git f13fe87c8ec181dae717e2c262d80cbbc3b2a324
+          git -C build/percolator-dispatch fetch --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git 26b0e06d26e6dd5a732229a7dab22d486603645c
           git -C build/percolator-dispatch checkout --quiet --detach FETCH_HEAD
           git init -q build/svm-dispatch
           git -C build/svm-dispatch fetch --no-tags --depth=1 https://github.com/aeyakovenko/lean-svm.git dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5

@@ -11,6 +11,7 @@ import DecisionGov.Receipt
 import DecisionGov.NoWinner
 import DecisionGov.Accounting
 import DecisionGov.Subledger
+import DecisionGov.InsurancePar
 import DecisionGov.MetaWire
 import DecisionGov.LegacyDistribution
 import DecisionGov.LegacyVote
@@ -34,6 +35,7 @@ import DecisionGov.BookExecution
 import DecisionGov.PoolExit
 import DecisionGov.TwapCustody
 import DecisionGov.SubledgerProgram
+import DecisionGov.InsuranceProgram
 import DecisionGov.TwapProgram
 import DecisionGov.MarketProgram
 import Percolator.GovernanceModule
