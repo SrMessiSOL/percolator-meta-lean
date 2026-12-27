@@ -20,6 +20,18 @@ The four-program regression profile below pins the earlier `entrypoint` ABI. Its
 
 DecisionGov translates passed MetaDAO v0.6.0 decisions into the 144-byte `GVRP` account that Percolator Incentives reads. The local experiments use LiteSVM, disposable keys and mock assets. They require no Solana RPC. No live deployment or audit is claimed.
 
+### Optional comparison with native futarchy
+
+The [signed comparison](scripts/compare_futarchy.py) runs two separate configurations of the same Incentives binary in LiteSVM. [Percolator Futarchy](https://github.com/socialitehermit/percolator-futarchy/tree/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542) by socialitehermit runs both conditional pools and settles its own proposal. Our adapter verifies MetaDAO's decision during Squads execution. Both can schedule a rate of 8,000 bps using a 144-byte proposal. Incentives pins its governance program and realm at initialization. The test starts a fresh bank for each scenario.
+
+The native test follows the [upstream instruction layout](https://github.com/socialitehermit/percolator-futarchy/blob/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/litesvm-tests/src/lib.rs#L218-L435). It uses a single liquidity provider, two classic SPL mints without freeze authority, a 50-slot window and a 5% hurdle. A trade in PASS changes the outcome. Equal prices, one-sided funding and no funding produce FAIL. The program also accepts one raw unit of each asset, which does not guarantee useful trading depth. The MetaDAO test reuses the signed rate and veto scenarios. The trading paths and elapsed slots differ, so [these results](results/governance-alternatives.txt) establish compatibility for SetRate only. They make no comparative cost claim.
+
+After the [dispatch build and fixtures](RUNTIME.md#dispatch-compatibility), supply the [pinned external binary](https://github.com/socialitehermit/percolator-futarchy/blob/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/build/futarchy_gov.so). The script checks its SHA-256 against the [published manifest](https://github.com/socialitehermit/percolator-futarchy/blob/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/programs.json). This optional test runs locally, outside the default CI. The comparison does not bundle the external futarchy binary.
+
+```sh
+python -Bs scripts/compare_futarchy.py ../percolator-futarchy/build/futarchy_gov.so
+```
+
 ### Governance boundaries
 
 The [TWAP compatibility test](results/twap-authorities.txt) checks both initializers against a local multisig created by Futarchy, followed by simulated configurations. It compares 22 custody transactions per disposable authority across Rust and Lean, each using its own initializer. No alternative governance program voted in this test.
