@@ -1,4 +1,4 @@
-import DecisionGov.GenesisCommon
+import DecisionGov.GenesisAddresses
 import LeanSVM.Verify.DslPubkeyQuery
 
 /-! Genesis Vote tag 3. The current ABI supports first backing, refresh and

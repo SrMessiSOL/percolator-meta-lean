@@ -35,7 +35,7 @@ function walk(name){
   const f=name.split('.').join('/')
   const generated=current && name==='Percolator.DecisionContract'
   const typed=current && (name==='Percolator.GovernanceModule' || name.startsWith('Percolator.Decision')
-    || name.startsWith('DecisionGov.Genesis'))
+    || name.startsWith('DecisionGov.Genesis') || name.startsWith('DecisionGov.Distribution.'))
   const local=typed || (current && name.startsWith('DecisionGov.'))
   const cwd=generated?contractRoot:typed?path.join(base,'dispatch'):local?base:name.startsWith('LeanSVM')?svm:root
   const src=fs.readFileSync(path.join(cwd,f+'.lean'),'utf8')
@@ -59,6 +59,8 @@ if(current) {
   walk('DecisionGov.GenesisCreateProofs')
   walk('DecisionGov.GenesisBallotProofs')
   walk('DecisionGov.GenesisTerminalProofs')
+  walk('DecisionGov.Distribution.Program')
+  walk('DecisionGov.Distribution.Proofs.All')
 }
 const moduleName = core ? 'Core' : insurance ? 'Insurance' : 'Incentives'
 const file = core ? 'percolator.so' : moduleName.toLowerCase()+'_module.so'
@@ -90,7 +92,8 @@ async function build(){
       fs.mkdirSync(path.dirname(m.out),{recursive:true})
       m.busy=true
       console.log(tick(),'starting',m.name)
-      const flags=current && (m.name.startsWith('Percolator.Decision') || m.name.startsWith('DecisionGov.Genesis'))
+      const flags=current && (m.name.startsWith('Percolator.Decision') || m.name.startsWith('DecisionGov.Genesis')
+        || m.name.startsWith('DecisionGov.Distribution.') || m.name === 'DecisionGov.AccountKeys')
         ? ['-DwarningAsError=true'] : []
       const job=run([...flags,'-o',m.out,m.f+'.lean'],m.cwd).then(()=>{
         jobs.delete(job);m.done=true
@@ -121,6 +124,11 @@ async function build(){
     const genesisDigest=require('node:crypto').createHash('sha256').update(genesis).digest('hex')
     if(genesisDigest!=='e4757a311e18933d1a95e7662c5874cd5c45c8c76bd057394010f7f0a3040de0')
       throw Error('Unexpected Genesis Vote program: '+genesisDigest)
+    await run(['-DwarningAsError=true','--run','scripts/emit.lean','distribution'],base)
+    const dist=fs.readFileSync(path.join(base,'build','Distribution.so'))
+    const distDigest=require('node:crypto').createHash('sha256').update(dist).digest('hex')
+    if(distDigest!=='f9a688b53271e48ab48d8d60626b644b48d3411b4047bbc445435b8eab34e189')
+      throw Error('Unexpected Distribution program: '+distDigest)
   }
   await run(['--run','scripts/emit-incentives.lean',current?'Dispatch':moduleName],base)
   const elf=fs.readFileSync(path.join(output,entry.file))

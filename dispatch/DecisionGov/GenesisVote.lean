@@ -2,7 +2,7 @@ import LeanSVM.Verify.DispatchRows
 import LeanSVM.Verify.HandlerForm
 import LeanSVM.Verify.DslGenericEntry
 import LeanSVM.Svm.AccountsMacro
-import DecisionGov.Adapter
+import DecisionGov.AccountKeys
 
 /-! Read-only Genesis Vote instructions from the Rust genesis-vote program.
     The second role is a ProposalVote for tag 5 and the subledger pool for tag 6. -/

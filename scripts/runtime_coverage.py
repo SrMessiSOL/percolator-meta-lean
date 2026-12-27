@@ -1,5 +1,6 @@
 """Generate the signed runtime tag inventory from the pinned Rust commit."""
 import argparse
+from hashlib import sha256
 from pathlib import Path
 import re
 from subprocess import check_output
@@ -23,7 +24,20 @@ RETURN = ('Twap', *HANDOFF[1:])
 CONFIG = ('Twap', 'twap_authorities', 'twap-authorities',
           'Comparing Rust and Lean.', 'PASS  InitConfig accept', 'PASS  InitConfig matrix,')
 POLICY = ('Twap', 'twap_policy', 'twap-policy', 'Twap.so  ')
+DIST = ('Distribution', 'distribution_lifecycle', 'distribution-lifecycle')
 TESTED = {
+    ('distribution', 0): ('Distribution.Impl.Create.initConfig',
+                          (*DIST, 'PASS  Distribution InitConfig (tag 0) Rust/Lean')),
+    ('distribution', 1): ('Distribution.Impl.Create.createProposal',
+                          (*DIST, 'PASS  Distribution CreateProposal (tag 1) Rust/Lean')),
+    ('distribution', 2): ('Distribution.Impl.Allocation.appendEntries',
+                          (*DIST, 'PASS  Distribution AppendEntries (tag 2) Rust/Lean')),
+    ('distribution', 3): ('Distribution.Impl.Allocation.sealWinner',
+                          (*DIST, 'PASS  Distribution SealWinner (tag 3) Rust/Lean')),
+    ('distribution', 4): ('Distribution.Impl.Payout.claim',
+                          (*DIST, 'PASS  Distribution Claim (tag 4) Rust/Lean')),
+    ('distribution', 5): ('Distribution.Impl.Payout.burnUnclaimed',
+                          (*DIST, 'PASS  Distribution BurnUnclaimed (tag 5) Rust/Lean')),
     ('genesis-vote', 0): ('GenesisCreate.initConfig', ('GenesisVote', 'genesis_lifecycle',
                           'genesis-lifecycle', 'PASS  Genesis InitConfig (tag 0) Rust/Lean')),
     ('genesis-vote', 2): ('GenesisCreate.registerProposal', ('GenesisVote', 'genesis_lifecycle',
@@ -95,9 +109,9 @@ def inventory(repo):
 
 def evidence(key):
     handler, (binary, script, report, *markers) = TESTED[key]
-    module, function = handler.split('.')
-    prefix = 'dispatch/' if key[0] == 'genesis-vote' else ''
-    src = f'{prefix}DecisionGov/{module}.lean'
+    module, function = handler.rsplit('.', 1)
+    prefix = 'dispatch/' if key[0] in ('genesis-vote', 'distribution') else ''
+    src = f"{prefix}DecisionGov/{module.replace('.', '/')}.lean"
     test = f'scripts/{script}.py'
     log = f'results/{report}.txt'
     elf = f'build/{binary}.so'
@@ -107,7 +121,19 @@ def evidence(key):
     result = (ROOT / log).read_text(encoding='utf8')
     if not re.search(rf'\bdef {function}\b', code) or not all(m in result for m in markers):
         return None
-    return f'[`{handler}`]({src}) | [{binary}.so]({elf}) | [Test]({test}) · [Result]({log})'
+    links = ''
+    if key[0] == 'distribution':
+        audit = src.replace('/Impl/', '/Audit/')
+        proofs = src.replace('/Impl/', '/Proofs/')
+        if not all((ROOT / path).is_file() for path in (audit, proofs)):
+            return None
+        data = (ROOT / elf).read_bytes()
+        if f'{binary}.so  {len(data)} bytes  sha256={sha256(data).hexdigest()}' not in result:
+            return None
+        if not re.search(re.escape(markers[0]) + r' \d+ signed cases, [1-9]\d* accepted,', result):
+            return None
+        links = f' · [Promises]({audit}) · [Proofs]({proofs})'
+    return f'[`{handler}`]({src}) | [{binary}.so]({elf}) | [Test]({test}) · [Result]({log}){links}'
 
 
 def render(tags):

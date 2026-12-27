@@ -1,0 +1,10 @@
+distribution_program.so  114872 bytes  sha256=1a5679e7253aeef384c6095c52e6c3e4f095855a08cef761ad734e149970557c
+Distribution.so  29808 bytes  sha256=f9a688b53271e48ab48d8d60626b644b48d3411b4047bbc445435b8eab34e189
+PASS  Distribution InitConfig (tag 0) Rust/Lean 37 signed cases, 9 accepted, 28 rejected
+PASS  Distribution CreateProposal (tag 1) Rust/Lean 20 signed cases, 8 accepted, 12 rejected
+PASS  Distribution AppendEntries (tag 2) Rust/Lean 33 signed cases, 8 accepted, 25 rejected
+PASS  Distribution SealWinner (tag 3) Rust/Lean 23 signed cases, 6 accepted, 17 rejected
+PASS  Distribution Claim (tag 4) Rust/Lean 46 signed cases, 10 accepted, 36 rejected
+PASS  Distribution BurnUnclaimed (tag 5) Rust/Lean 33 signed cases, 8 accepted, 25 rejected
+PASS  Distribution lifecycle 16 signed transactions without resetting state
+PASS  Distribution Rust/Lean 208 total, 58 accepted, 150 rejected, accounts, rollback and CPI traces checked

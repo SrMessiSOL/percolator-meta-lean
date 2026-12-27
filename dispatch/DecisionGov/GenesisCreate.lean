@@ -1,4 +1,4 @@
-import DecisionGov.GenesisCommon
+import DecisionGov.GenesisAddresses
 import LeanSVM.Verify.DslPubkeyQuery
 
 /-! Genesis Vote create instructions. Validate the inputs before the System

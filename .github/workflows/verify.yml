@@ -57,6 +57,7 @@ jobs:
           git -C build/original checkout --quiet --detach FETCH_HEAD
           python -Bs scripts/parity.py build/original --check
           python -Bs scripts/runtime_coverage.py build/original --check
+          python -Bs scripts/audit_surface.py --check
           python -Bs scripts/differential.py build/original
           LEAN_PATH="$PWD/build/test" python -Bs scripts/market_v16.py --encoding-only
           git init -q build/upstream
@@ -119,7 +120,7 @@ jobs:
           cargo build-sbf --manifest-path build/rust-meta/market-controller/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
           cargo build-sbf --manifest-path build/rust-meta/genesis-vote/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
           cargo build-sbf --manifest-path build/rust-meta/distribution/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
-      - name: Compare signed insurance transactions in LiteSVM
+      - name: Compare signed insurance, Genesis Vote and Distribution transactions in LiteSVM
         run: |
           python -m pip install --only-binary=solders solders==0.29.0
           python -Bs scripts/insurance_v16.py build/rust-elf --setup --fresh --continuous
@@ -131,6 +132,8 @@ jobs:
           python -Bs scripts/twap_book_init.py build/rust-elf
           python -Bs scripts/genesis_assertions.py build/rust-elf
           python -Bs scripts/genesis_lifecycle.py build/rust-elf
+          python -Bs scripts/distribution_lifecycle.py build/rust-elf
+          python -Bs scripts/genesis_lifecycle.py build/rust-elf --lean-distribution build/Distribution.so
 
   dispatch:
     runs-on: ubuntu-24.04
@@ -171,12 +174,12 @@ jobs:
           git -C build/svm-dispatch fetch --no-tags --depth=1 https://github.com/aeyakovenko/lean-svm.git dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5
           git -C build/svm-dispatch checkout --quiet --detach FETCH_HEAD
 
-      - name: Compile both DSL programs and reproduce the upstream Incentives binary
+      - name: Rebuild governance, Genesis Vote, Distribution and the upstream Incentives binary
         env:
           LEAN_JOBS: "2"
         run: |
           node scripts/incentives.cjs build/percolator-dispatch build/svm-dispatch --dispatch
-          git diff --exit-code -- build/GenesisVote.so
+          git diff --exit-code -- build/GenesisVote.so build/Distribution.so
 
       - name: Replay all decisions and vetoes against the dispatch pair
         run: |

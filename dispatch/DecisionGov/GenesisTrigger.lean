@@ -1,4 +1,4 @@
-import DecisionGov.GenesisCommon
+import DecisionGov.GenesisAddresses
 import LeanSVM.Verify.DslBranch
 
 /-! Genesis Vote tag 4. Voting closes at endSlot and sealing closes at

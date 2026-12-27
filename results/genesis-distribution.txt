@@ -1,0 +1,12 @@
+genesis_vote_program.so  126120 bytes  sha256=523b72ca1e9a546ee3bdafc55708d171b9c89e5ae2907bdb568f32d1b6d2f172
+GenesisVote.so  73064 bytes  sha256=e4757a311e18933d1a95e7662c5874cd5c45c8c76bd057394010f7f0a3040de0
+subledger_program.so  224504 bytes  sha256=f1991ab4f1627af44c6d1600a76c7b68d86d477a440448afdb7ac04539cf9aee
+distribution_program.so  114872 bytes  sha256=1a5679e7253aeef384c6095c52e6c3e4f095855a08cef761ad734e149970557c
+Distribution.so  29808 bytes  sha256=f9a688b53271e48ab48d8d60626b644b48d3411b4047bbc445435b8eab34e189
+PASS  Genesis InitConfig (tag 0) Rust/Lean 31 signed cases, 9 accepted, 22 rejected, accounts and rollback checked
+PASS  Genesis RegisterProposal (tag 2) Rust/Lean 31 signed cases, 9 accepted, 22 rejected, accounts and rollback checked
+PASS  Genesis Vote (tag 3) Rust/Lean 102 signed cases, 16 accepted, 86 rejected, accounts and rollback checked
+PASS  Genesis Trigger (tag 4) Rust/Lean 52 signed cases, 8 accepted, 44 rejected, accounts and rollback checked
+PASS  Genesis RetireTerminalBallot (tag 7) Rust/Lean 59 signed cases, 11 accepted, 48 rejected, accounts and rollback checked
+PASS  Genesis sealed and fallback lifecycles, 16 signed transactions, including Rust Subledger CPI to Genesis Vote for terminal retirement
+PASS  Genesis Rust/Lean 291 total, 64 accepted, 227 rejected, CPI traces checked

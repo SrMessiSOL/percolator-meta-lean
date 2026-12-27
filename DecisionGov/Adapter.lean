@@ -1,4 +1,4 @@
-import LeanSVM.Input
+import DecisionGov.AccountKeys
 import DecisionGov.Policy
 
 /-! MetaDAO v0.6.0 decision markets for the pinned Percolator incentive consumer.
@@ -8,12 +8,6 @@ import DecisionGov.Policy
 set_option autoImplicit false
 namespace DecisionGov.Adapter
 open LeanSVM LeanSVM.AccountView
-
-@[inline] def check (ok : Bool) : SolanaM Unit :=
-  SolanaM.require ok Err.invalidAccountData
-
-@[inline] def same (a b : Ptr) : SolanaM Unit := do
-  check (← pubkeyEq a b)
 
 @[inline] def requireFutarchy (key : Ptr) : SolanaM Unit := do
   check ((← loadU64 key 0) == 0x9cc85aef75e10bd7)
@@ -26,17 +20,6 @@ open LeanSVM LeanSVM.AccountView
   check ((← loadU64 key 8) == 0x09af87c85e55b1b8)
   check ((← loadU64 key 16) == 0xf5a36cb6fb7efc2e)
   check ((← loadU64 key 24) == 0xa8b79cacd468bf2f)
-
-/-- Each seed is a pointer and a little-endian length. -/
-@[inline] def seed (work off ptr len : UInt64) : SolanaM Unit := do
-  storeU64 work off ptr
-  storeU64 work (off + 8) len
-
-/-- work[0:80] contains up to five seeds. Addresses and bumps go in [80:113]. -/
--- Keep the seed count and stack offsets visible to LeanSVM at each call site.
-@[inline] def requirePda (work n owner expected : Ptr) : SolanaM Unit := do
-  check ((← tryFindProgramAddress work n owner (work + 80) (work + 112)) == 0)
-  same (work + 80) expected
 
 /-- Authenticity is independent of the transaction data supplied by a relayer.
     f, s and t are full, bounded and owned by the pinned programs. -/

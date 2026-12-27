@@ -1,9 +1,10 @@
 # Signed runtime tests
 
-The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 27 of 67 original instruction tags exercised in five separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. Testing a tag establishes coverage of the cases listed below. No deployment, RPC or user funds are needed.
+The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 33 of 67 original instruction tags exercised in six separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. Testing a tag establishes coverage of the cases listed below. No deployment, RPC or user funds are needed.
 
 | Program | Original tag | Test evidence |
 |---|---|---|
+| Distribution | 0–5 | [Six Handler instructions](DISTRIBUTION.md) cover creation, allocation, sealing, claims and expiry. |
 | Genesis Vote | 0, 2, 3, 4, 5, 6, 7 | [All active instructions](#genesis-vote) run in the same ELF, including the two read-only assertions. |
 | Subledger | 6 | Both signers must authorize a position lock change. The test compares the entire account after success and after rejection. |
 | Subledger | 10, 11 | A pool with no remaining owner claims and a principal-backed pool have separate predicates. The program checks the canonical key and bump for all seven seed schemes. |
@@ -170,11 +171,13 @@ After building the Rust references above and the DSL programs below, run
 ```sh
 python -Bs scripts/genesis_assertions.py "$CARGO_TARGET_DIR/deploy"
 python -Bs scripts/genesis_lifecycle.py "$CARGO_TARGET_DIR/deploy"
+python -Bs scripts/distribution_lifecycle.py "$CARGO_TARGET_DIR/deploy"
+python -Bs scripts/genesis_lifecycle.py "$CARGO_TARGET_DIR/deploy" --lean-distribution build/Distribution.so
 ```
 
 The [assertion replay](results/genesis-assertions.txt) covers 20 accepted and 78 rejected calls. The [lifecycle replay](results/genesis-lifecycle.txt) covers 275 isolated cases and 16 transactions across two continuous sequences, one sealed and one expired. Each pair uses the same signed transaction in isolated LiteSVM banks. The harness checks acceptance or rejection, account bytes and metadata, fees, rollback and the ordered CPI program IDs, instruction data and account lists. Error numbers, logs and compute usage can differ.
 
-Only Genesis Vote changes between banks. Distribution and Subledger run their pinned Rust binaries. Isolated retirement cases use a test pool signer. Both sequences also invoke retirement from Rust Subledger with the canonical pool PDA. They start with a resolved, empty market and fully impaired insurance, so the terminal withdrawal pays zero. These sequences do not exercise a positive payout or establish equivalence for every input.
+The default run changes only Genesis Vote. The [joint replay](results/genesis-distribution.txt) changes both Genesis Vote and Distribution. Both runs use Rust Subledger. The [standalone Distribution replay](results/distribution-lifecycle.txt) checks 208 transactions including 16 consecutive requests on one state. Isolated retirement cases use a test pool signer. Both sequences also invoke retirement from Rust Subledger with the canonical pool PDA. They start with a resolved, empty market and fully impaired insurance, so the terminal withdrawal pays zero. These sequences do not exercise a positive payout or establish equivalence for every input.
 
 ## Dispatch compatibility
 
@@ -193,6 +196,7 @@ python -Bs scripts/governance_scope.py build/dispatch-profile
 
 | Program | Entry | SHA-256 |
 |---|---|---|
+| [Distribution](dispatch/DecisionGov/Distribution/Program.lean) | `DecisionGov.Distribution.dispatch` | `f9a688b53271e48ab48d8d60626b644b48d3411b4047bbc445435b8eab34e189` |
 | [Genesis Vote](dispatch/DecisionGov/GenesisVoteDispatch.lean) | `DecisionGov.GenesisVote.combined` | `e4757a311e18933d1a95e7662c5874cd5c45c8c76bd057394010f7f0a3040de0` |
 | [Typed producer](dispatch/Percolator/GovernanceModule.lean) | `Percolator.GovernanceModule.dispatch` | `6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26` |
 | Upstream consumer | `Percolator.Incentives.entry` | `c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490` |

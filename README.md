@@ -11,13 +11,14 @@ The [function inventory](PORTING.md) covers all 431 Rust functions outside tests
 
 ### Original program instructions
 
-Five Lean binaries exercise [27 of 67 active instruction tags](RUNTIME_COVERAGE.md) across four of the six original Rust programs. The two subledger binaries are separate test profiles loaded at the same address in independent banks. Tags count once even when only some paths have been tested.
+Six Lean binaries exercise [33 of 67 active instruction tags](RUNTIME_COVERAGE.md) across five of the six original Rust programs. The two subledger binaries are separate test profiles loaded at the same address in independent banks. Tags count once even when only some paths have been tested.
 
 The [original replay](results/compare-programs.txt) covers 343 signed transaction outcomes. The [insurance and custody replays](RUNTIME.md#insurance-pool) compare another 148 records using the same Rust v16 engine. TWAP now has [34 initialization comparisons](results/twap-authorities.txt) and [70 policy comparisons](results/twap-policy.txt). The custody suite also replays 22 cases for each of two independently initialized authorities.
 
 | Program | Signed execution | Boundary |
 |---|---|---|
-| [Genesis Vote](dispatch/DecisionGov/GenesisVoteDispatch.lean) | All seven tags. [291 signed lifecycle cases](results/genesis-lifecycle.txt) and [98 assertion cases](results/genesis-assertions.txt) compare Rust and Lean. | [Handler proofs and replay limits](RUNTIME.md#genesis-vote). The lifecycle uses the Rust Subledger and Distribution programs as CPI peers. |
+| [Distribution](DISTRIBUTION.md) | All six tags. [208 signed cases](results/distribution-lifecycle.txt) cover allocation, sealing, claims and expiry. | [Promises and proof limits](DISTRIBUTION.md#verification-boundary) · [Review scope](results/distribution-surface.txt) |
+| [Genesis Vote](dispatch/DecisionGov/GenesisVoteDispatch.lean) | All seven tags. [291 signed lifecycle cases](results/genesis-lifecycle.txt) and [98 assertion cases](results/genesis-assertions.txt) compare Rust and Lean. | [Handler proofs and replay limits](RUNTIME.md#genesis-vote). A [second run](results/genesis-distribution.txt) uses Lean Distribution and Rust Subledger. |
 | [Subledger](DecisionGov/SubledgerProgram.lean) | Vote lock and unlock, principal present or cleared | Legacy 96-byte positions cannot retain a lock. |
 | [Insurance pool](DecisionGov/InsuranceProgram.lean) | Create the pool, take custody, deposit, redeem, recapitalize and hand off to TWAP | One live asset and both policies. [Losses and yield](results/insurance-loss.txt) are synthetic changes between signed transactions. |
 | [TWAP](DecisionGov/TwapProgram.lean) | Initialize the config and [auction book](results/twap-book-init.txt), change six settings through Squads, accept and return custody. | [Lean-initialized custody](results/twap-authorities.txt) uses a one-member Squads fixture with a seven-day timelock. Terminal recovery, bids, auction execution and on-chain buybacks remain outside this profile. |

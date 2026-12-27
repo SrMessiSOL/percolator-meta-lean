@@ -1,0 +1,35 @@
+Distribution | complete local Lean files including comments and blank lines
+Upstream Lean and LeanSVM dependencies excluded.
+
+   25  DecisionGov/AccountKeys.lean
+  148  dispatch/DecisionGov/Distribution/Impl/Allocation.lean
+   18  dispatch/DecisionGov/Distribution/Impl/Common.lean
+  135  dispatch/DecisionGov/Distribution/Impl/Create.lean
+  166  dispatch/DecisionGov/Distribution/Impl/Payout.lean
+   24  dispatch/DecisionGov/Distribution/Program.lean
+   67  dispatch/DecisionGov/GenesisCommon.lean
+  583  Implementation including shared imports
+
+   54  dispatch/DecisionGov/Distribution/Audit/Allocation.lean
+   61  dispatch/DecisionGov/Distribution/Audit/Create.lean
+   34  dispatch/DecisionGov/Distribution/Audit/Genesis.lean
+   61  dispatch/DecisionGov/Distribution/Audit/Payout.lean
+  210  Promises
+
+   53  dispatch/DecisionGov/GenesisAddresses.lean
+  338  dispatch/DecisionGov/GenesisBallot.lean
+  156  dispatch/DecisionGov/GenesisCreate.lean
+  131  dispatch/DecisionGov/GenesisRetire.lean
+   98  dispatch/DecisionGov/GenesisTrigger.lean
+  101  dispatch/DecisionGov/GenesisVote.lean
+  877  Extra local implementation checked by cross-program proofs
+
+ 1670  Implementation and promises including dependencies
+
+   22  dispatch/DecisionGov/Distribution/Proofs/All.lean
+  102  dispatch/DecisionGov/Distribution/Proofs/Allocation.lean
+  124  dispatch/DecisionGov/Distribution/Proofs/Create.lean
+  119  dispatch/DecisionGov/Distribution/Proofs/Genesis.lean
+  167  dispatch/DecisionGov/Distribution/Proofs/Payout.lean
+   95  dispatch/DecisionGov/Distribution/Proofs/Retention.lean
+  629  Machine-checked proofs and axiom gate, counted separately

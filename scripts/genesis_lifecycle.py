@@ -1,7 +1,8 @@
 """Replay Genesis Vote 0, 2, 3, 4, 7 against signed LiteSVM transactions.
 
-Only the Genesis Vote binary varies. Both VMs execute the same Rust Subledger
-and Distribution CPIs. Isolated tag 7 cases use a disposable pool signer.
+By default only Genesis Vote varies. --lean-distribution also changes the
+Distribution CPI target in the Lean bank. Both VMs execute Rust Subledger.
+Isolated tag 7 cases use a disposable pool signer.
 The continuous lifecycle uses a canonical pool PDA signed by Rust Subledger.
 """
 import argparse
@@ -47,13 +48,14 @@ def account(data=b'', owner=SYS, lamports=10_000_000):
 
 
 class Runner:
-    def __init__(self, programs, directory):
+    def __init__(self, programs, directory, lean_distribution=None):
         self.fee, self.user, self.pool = Keypair(), Keypair(), Keypair()
         self.banks = {}
         self.rows = {tag: [] for tag in NAMES}
         sub = read(directory/'subledger_program.so')
-        dist = read(directory/'distribution_program.so')
+        rust_dist = read(directory/'distribution_program.so')
         for name, binary in programs.items():
+            dist = read(lean_distribution) if name == 'Lean' and lean_distribution else rust_dist
             vm = LiteSVM().with_sigverify(True).with_transaction_history(0)
             for program, elf in [(SUB, sub), (DIST, dist), (VOTE, binary)]:
                 vm.add_program(program, elf)
@@ -652,16 +654,19 @@ def main():
     cli.add_argument('directory', type=Path, help='directory with Rust Genesis Vote, Subledger and Distribution ELFs')
     cli.add_argument('--tag', type=int, choices=NAMES)
     cli.add_argument('--lean', type=Path, default=ROOT/'build'/'GenesisVote.so')
+    cli.add_argument('--lean-distribution', type=Path, help='alternate Distribution ELF for the Lean bank only')
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument('--reference-only', action='store_true')
     mode.add_argument('--lean-only', action='store_true')
     args = cli.parse_args()
+    if args.reference_only and args.lean_distribution:
+        cli.error('--lean-distribution requires a Lean bank')
     programs = {}
     if not args.lean_only:
         programs['Rust'] = read(args.directory/'genesis_vote_program.so')
     if not args.reference_only:
         programs['Lean'] = read(args.lean)
-    runner = Runner(programs, args.directory)
+    runner = Runner(programs, args.directory, args.lean_distribution)
     for tag, func in [(0, initialization), (2, registration), (3, voting), (4, trigger), (7, retire)]:
         if args.tag is None or args.tag == tag:
             func(runner)

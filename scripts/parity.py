@@ -175,7 +175,13 @@ COMPARE = {
     "twap": V16_COMPARE | SURPLUS_COMPARE | BID_COMPARE | {"floor_log2", "log_time_weight", "mul_div_floor"},
 }
 GAP = {
-    "distribution": "Create and authenticate the original PDAs and run the Rust-layout SPL instructions.",
+    "distribution": (
+        "All six [runtime tags](../RUNTIME_COVERAGE.md) have [signed comparisons](../results/distribution-lifecycle.txt) "
+        "against Rust. The function totals count separate host comparisons. "
+        "The authority may seal a partial allocation directly. Genesis Vote requires 100% of COIN at registration. "
+        "See the [Genesis promises](../dispatch/DecisionGov/Distribution/Audit/Genesis.lean) "
+        "and [proofs](../dispatch/DecisionGov/Distribution/Proofs/Genesis.lean)."
+    ),
     "genesis-vote": "All seven [runtime tags](../RUNTIME.md#genesis-vote) run in one Lean program. Signed replays check account effects and CPI traces against the pinned Rust program. The function totals below count separate host comparisons.",
     "market-controller": "InitMarket calls both a test probe and the [v16 engine](../RUNTIME.md#v16-market-initialization). Other handlers model transfers, custody and retirement with external runtime facts.",
     "percolator-accounting": "The [Rust reader](../scripts/accounting_reference.rs) uses the pinned engine's native field offsets. The [Lean driver](../scripts/AccountingDifferential.lean) supplies its own layout and compares the same synthetic bytes, including read error categories. The production caller must still supply the correct layout and authenticate account owners.",
@@ -421,6 +427,25 @@ def generate(repo):
                           " · [test](../results/insurance-v16.txt)")
             if INSURANCE_RUNTIME[symbol] == "InsurancePoolProgram":
                 reference += " · [loss and yield](../results/insurance-loss.txt)"
+        if crate == "distribution":
+            runtime = {
+                "init_config": "Create", "create_proposal": "Create",
+                "append_entries": "Allocation", "seal_winner": "Allocation",
+                "claim": "Payout", "burn_unclaimed": "Payout",
+            }.get(symbol)
+            base = "../dispatch/DecisionGov/Distribution"
+            if runtime:
+                reference += (f" · [sBPF]({base}/Impl/{runtime}.lean)"
+                              f" · [promises]({base}/Audit/{runtime}.lean)"
+                              f" · [proofs]({base}/Proofs/{runtime}.lean)"
+                              " · [test](../results/distribution-lifecycle.txt)")
+            elif symbol == "process_instruction":
+                reference += f" · [sBPF]({base}/Program.lean)"
+            elif symbol == "create_pda_robust":
+                reference += " · [sBPF](../dispatch/DecisionGov/GenesisCommon.lean)"
+            elif symbol in ("config_seed_version", "invoke_config_signed", "token_balance",
+                            "validate_recipient_token_destination"):
+                reference += f" · [sBPF]({base}/Impl/Payout.lean)"
         if crate == "genesis-vote":
             runtime = {
                 "validate_config_identity": "GenesisVote", "assert_executed": "GenesisVote",
