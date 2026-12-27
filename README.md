@@ -1,6 +1,6 @@
 # Percolator Meta Lean
 
-**v0.12.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
+**v0.13.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
 
 - **New DAO.** [Genesis](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens MetaDAO decision markets in LiteSVM.
 - **Existing DAO.** A MetaDAO decision can add an incentive target, change a target’s weight or change the mint rate. A later decision can veto a pending change. [Integration tests](INTEGRATION.md) cover all three actions and their veto paths in isolated LiteSVM banks.
@@ -11,13 +11,15 @@ The [function inventory](PORTING.md) covers all 431 Rust functions outside tests
 
 ### Original program instructions
 
-Four Lean binaries exercise 16 instruction tags from three Rust programs. [The original replay](results/compare-programs.txt) covers 343 signed transaction outcomes. The [insurance and custody replays](RUNTIME.md#insurance-pool) compare another 148 records using the same Rust v16 engine. The two subledger binaries are separate test profiles loaded at the same address in independent banks.
+Four Lean binaries exercise [19 of 67 active instruction tags](RUNTIME_COVERAGE.md) across three of the six original Rust programs. The two subledger binaries are separate test profiles loaded at the same address in independent banks. Tags count once even when only some paths have been tested.
+
+The [original replay](results/compare-programs.txt) covers 343 signed transaction outcomes. The [insurance and custody replays](RUNTIME.md#insurance-pool) compare another 148 records using the same Rust v16 engine. TWAP now has [34 initialization comparisons](results/twap-authorities.txt) and [70 policy comparisons](results/twap-policy.txt). The custody suite also replays 22 cases for each of two independently initialized authorities.
 
 | Program | Signed execution | Boundary |
 |---|---|---|
 | [Subledger](DecisionGov/SubledgerProgram.lean) | Vote lock and unlock, principal present or cleared | Legacy 96-byte positions cannot retain a lock. |
 | [Insurance pool](DecisionGov/InsuranceProgram.lean) | Create the pool, take custody, deposit, redeem, recapitalize and hand off to TWAP | One live asset and both policies. [Losses and yield](results/insurance-loss.txt) are synthetic changes between signed transactions. |
-| [TWAP](DecisionGov/TwapProgram.lean) | Set auction share, principal floor, bid reserve or bid fee through Squads. Accept and return custody. | [Live owner exits and re-handoffs](results/insurance-custody.txt) use Rust TWAP initialization. Terminal recovery and on-chain buybacks remain outside this profile. |
+| [TWAP](DecisionGov/TwapProgram.lean) | Initialize the config, change six settings through Squads, accept and return custody. | [Lean-initialized custody](results/twap-authorities.txt) uses a one-member Squads fixture with a seven-day timelock. Terminal recovery, auction execution and on-chain buybacks remain outside this profile. |
 | [Market Controller](DecisionGov/MarketProgram.lean) | Initialize a one-asset market through a signed CPI to the original Rust v16 program | The [local replay](RUNTIME.md#v16-market-initialization) compares all 2,987 account bytes after substituting the six authority keys. CI uses the recording callee and checks the encoding. |
 
 The [typed governance module](dispatch/Percolator/GovernanceModule.lean) uses Lean-SVM's `Handler` DSL with the `dispatch` ABI in Percolator Lean at `26b0e06`. The [governance test](INTEGRATION.md) builds the decision producer and original Incentives consumer in a separate directory. The older four-program profile remains available for regression tests.

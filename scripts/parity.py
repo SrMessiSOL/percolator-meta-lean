@@ -136,7 +136,7 @@ GAP = {
     "sim": "Replay the original farm scenarios against the same market and token accounts.",
     "subledger": "The executables cover locks, principal checks and a [v16 insurance profile](../RUNTIME.md#insurance-pool) including losses, surplus, share resets and the TWAP handoff. Legacy exits, reserved collateral and terminal returns remain outside that profile. A 96-byte position has no persistent lock bit.",
     "twap": "The [surplus driver](../scripts/surplus_reference.rs) compares host-side losses, floor recovery, bid ordering, scheduled pulls and burns. Test PDA derivation, escrow and the remaining bid-book transitions against the pinned client.",
-    "twap-program": "The executable covers four Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, escrow, auction settlement, burn and shutdown on the runtime.",
+    "twap-program": "The executable covers configuration creation, six Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, escrow, auction settlement, burn and shutdown on the runtime.",
 }
 
 
@@ -378,6 +378,11 @@ def generate(repo):
         if crate == "twap-program" and symbol in ("process_accept_from_subledger",
                                                   "process_accept_custody", "process_return_to_subledger"):
             reference += " · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/insurance-custody.txt)"
+        if crate == "twap-program" and symbol in ("process_init_config", "validate_metadao_squads_control"):
+            reference += " · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-authorities.txt)"
+        if crate == "twap-program" and symbol in ("process_set_economics", "process_set_coin_sink",
+                                                  "load_coin_sink", "validate_coin_sink_configuration"):
+            reference += " · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-policy.txt)"
         rows[crate].append((level, f"| {loc} | {path.split('/', 1)[1]} L{line} | {level} | {reference} |"))
     if errors:
         raise ValueError("\n" + "\n".join(errors))
@@ -430,6 +435,7 @@ def generate(repo):
     summary += [
         f"| **Total** | **{total}** | " + " | ".join(str(totals[k]) for k in LEVELS) + " |",
         "",
+        "See the [signed instruction inventory](RUNTIME_COVERAGE.md) for executable coverage. "
         "Rows with sBPF and test links have a compiled handler exercised in a signed local LiteSVM bank. "
         "Market initialization uses a recording callee and a [separate Rust v16 comparison](RUNTIME.md#v16-market-initialization). "
         "The setter and lock tests use initialized "

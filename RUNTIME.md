@@ -1,6 +1,6 @@
 # Signed runtime tests
 
-The [Rust inventory](PORTING.md) counts functions. This page counts 16 original instruction tags exercised in four separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
+The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 19 of 67 original instruction tags exercised in four separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
 
 | Program | Original tag | Test evidence |
 |---|---|---|
@@ -9,10 +9,13 @@ The [Rust inventory](PORTING.md) counts functions. This page counts 16 original 
 | Subledger insurance | 3, 7 | Create a current 272-byte Genesis pool with an explicit schedule and transfer all three insurance and administration roles to its PDA. |
 | Subledger insurance | 4, 5, 13 | Fund a new or existing position and redeem part or all of the principal. Tag 13 binds the signature to the expected principal and last deposit slot. |
 | Subledger insurance | 8 | The pool signs an instruction for the pinned TWAP receiver. An owner with a live claim on surplus prevents the handoff. |
+| TWAP | 0 | Create the 272-byte configuration and bind both PDA bumps, the DAO and Squads. The reserved floor starts at the maximum u128. |
 | TWAP | 15, 16 | Import the protected principal, rotate three v16 roles and return them for a live owner exit or a Squads recovery. |
 | TWAP | 2 | The auction share plus savings cannot exceed 10,000 bps. Reconfiguration clears the auction split carry and keeps the other two digits. |
 | TWAP | 4 | After the initial floor is set, only unchanged or higher values are accepted. Returning to the unset sentinel fails. |
 | TWAP | 6, 12 | The book must belong to this config. A zero reserve denominator and a bid fee increase are rejected. |
+| TWAP | 10 | Set burn mode or a COIN destination with an optional cutoff. Reject escrow, settlement and holding as destinations. |
+| TWAP | 14 | Set the savings and buyback shares, validate the savings authority and reset only the auction split carry. |
 | Market Controller | 1 | The controller validates the retirement address and signs the nested instruction with its PDA. The callee receives the market signer and collateral mint. |
 
 ## Evidence and limits
@@ -116,19 +119,26 @@ The [loss replay](scripts/insurance_loss.py) adjusts v16 budgets, spending, vaul
 | Same deposits and gain, with surplus | 65 and 65 | 1 |
 | Deposit 100, earn 50, second owner adds 50, earn another 23, with surplus | 165 and 55 | 3 |
 
+### TWAP initialization and policy
+
+The [configuration replay](scripts/twap_authorities.py) compares account data, owner, rent and rollback. Both programs require the named authority to control the Squads configuration and be the sole member with all permissions. Both reject a delay of 604,799 seconds and accept 604,800. The two rent collector layouts, prefunded addresses, repeated initialization, an aliased payer and extra accounts are covered. Lean uses the same rent helper as the insurance pool, supporting thresholds 1.0 and 2.0. The two isolated authorities each reuse their [Lean-generated configuration](results/twap-authorities.txt) for the live custody replay.
+
+The [policy replay](scripts/twap_policy.py) runs 68 Squads proposals and two direct calls without a vault signature in each implementation. It compares the changed bytes and rollback. With nonzero savings, tag 14 checks the SPL account's authority against the TWAP PDA. Like the pinned Rust setter, it does not check the mint at this stage. Tag 10 checks the COIN mint and excludes the book's custody addresses. These setters configure future transfers. No auction, burn or buyback executes in this test.
+
 ### Live custody
 
 The [custody replay](scripts/insurance_custody.py) compares the Rust Subledger and TWAP pair with both Lean programs in separate banks. It uses the Rust controller, Rust TWAP initialization, Squads, v16 and SPL Token. A disposable member serves as the named authority. A live owner exit combines role rotation and redemption in one transaction. This test requests 400,000 compute units for that path on both implementations. The default 200,000 was insufficient for some account addresses. The [29 comparisons](results/insurance-custody.txt) include the seven-day timelock, all three roles, a protected floor greater than 2^64, a full owner exit, a public re-handoff and Squads recovery. Stale withdrawal snapshots and a redirected destination must roll back the rotations too. With surplus, the initial handoff requires all owner claims to be gone. Seven donated atoms and their unowned pricing shares remain in the test after the last claim.
 
 The [live program](DecisionGov/InsurancePoolProgram.lean) requires a 272-byte pool, a fresh or current 120-byte position, one live asset at slot zero, no reservations and reconciled global insurance and domain balances. Deposits and positive payments require no open exposure or pending loss state. New PDAs use the rent sysvar at threshold 1.0 or 2.0. Pool initialization requires an explicit deposit window. **An unsupported state can block an exit.** Legacy accounts, permissionless terminal returns and on-chain TWAP auctions and burns are outside this prototype.
 
-Run the following after building the Rust reference programs and fetching the Squads fixture. The [insurance workflow](.github/workflows/verify.yml) runs these three comparisons. [The base log](results/insurance-v16.txt) distinguishes 39 comparisons from 16 additional Lean-only rejections using edited fixtures.
+Run the following after building the Rust reference programs and fetching the Squads and Futarchy fixtures. The [insurance workflow](.github/workflows/verify.yml) runs these comparisons. [The base log](results/insurance-v16.txt) distinguishes 39 comparisons from 16 additional Lean-only rejections using edited fixtures.
 
 ```sh
 python -Bs scripts/insurance_v16.py "$CARGO_TARGET_DIR/deploy" --setup --fresh --continuous
 python -Bs scripts/insurance_loss.py "$CARGO_TARGET_DIR/deploy"
 python -Bs scripts/insurance_custody.py "$CARGO_TARGET_DIR/deploy"
 python -Bs scripts/twap_authorities.py "$CARGO_TARGET_DIR/deploy"
+python -Bs scripts/twap_policy.py "$CARGO_TARGET_DIR/deploy"
 ```
 
 ## Dispatch compatibility

@@ -1,4 +1,4 @@
-# DecisionGov v0.12.0 · Local integration evidence
+# DecisionGov v0.13.0 · Local integration evidence
 
 ## Two Percolator revisions
 
@@ -20,7 +20,7 @@ DecisionGov translates passed MetaDAO v0.6.0 decisions into the 144-byte `GVRP` 
 
 ### Governance boundaries
 
-The [TWAP compatibility test](results/twap-authorities.txt) checks the Rust initializer against a local multisig created by Futarchy, followed by simulated configurations. It compares 22 custody transactions per disposable authority across Rust and Lean. No alternative governance program voted in this test.
+The [TWAP compatibility test](results/twap-authorities.txt) checks both initializers against a local multisig created by Futarchy, followed by simulated configurations. It compares 22 custody transactions per disposable authority across Rust and Lean, each using its own initializer. No alternative governance program voted in this test.
 
 The pinned [Incentives initializer](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Incentives/Impl/Init.lean#L49-L67) sets one governance program and one realm. The [scope test](scripts/governance_scope.py) runs two simulated MetaDAO markets in separate LiteSVM banks. Both use the same adapter and the same proposal number. Each runs eight signed swaps followed by settlement and Squads execution. The two receipts move into one consumer bank. [Each DAO can schedule its own rate](results/governance-scope.txt) for epoch 22 (8,000 and 6,500 basis points). Both cross-DAO applications and a mismatched program are rejected.
 

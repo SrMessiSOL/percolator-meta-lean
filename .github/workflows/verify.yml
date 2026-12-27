@@ -56,6 +56,7 @@ jobs:
           git -C build/original fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-meta.git d1a147cc36d3302fc2115d77a8adae7b4fa87241
           git -C build/original checkout --quiet --detach FETCH_HEAD
           python -Bs scripts/parity.py build/original --check
+          python -Bs scripts/runtime_coverage.py build/original --check
           python -Bs scripts/differential.py build/original
           LEAN_PATH="$PWD/build/test" python -Bs scripts/market_v16.py --encoding-only
           git init -q build/upstream
@@ -124,6 +125,7 @@ jobs:
           python -Bs scripts/fixtures.py --download
           python -Bs scripts/insurance_custody.py build/rust-elf
           python -Bs scripts/twap_authorities.py build/rust-elf
+          python -Bs scripts/twap_policy.py build/rust-elf
 
   dispatch:
     runs-on: ubuntu-24.04

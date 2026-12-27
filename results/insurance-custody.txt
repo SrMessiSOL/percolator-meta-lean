@@ -3,10 +3,10 @@ subledger_program.so  224504 bytes  sha256=f1991ab4f1627af44c6d1600a76c7b68d86d4
 twap_program.so  344640 bytes  sha256=4c300ad8cc058ae23582d0737a8a5134f9c4e556167e6164cc784d8c80467042
 market_controller_program.so  226112 bytes  sha256=5ba1aea1920950b4c55cbfc50d20ac3655e91640b2d229f72c9743f1593dbe5d
 InsurancePool.so  42800 bytes  sha256=97d3c35a5bbfdb89c09bf7729068300bd62068765eeda1e2d22a6265399e7aec
-Twap.so  15360 bytes  sha256=7da4e86fbcf528982baaa066e93e8da635bfe9cc6c33a21edfb641c2e7ac153d
-PASS  initialize Rust insurance pool (38621 CU)
+Twap.so  24104 bytes  sha256=400406cd2692c602a2deedc8caeec1d4bb49a89fc128ca1781ff313059e9841e
+PASS  initialize Rust insurance pool (20621 CU)
 PASS  grant pool custody (15695 CU)
 PASS  custody policy 0: 22 matching Lean and Rust records, refused 12
-PASS  initialize Rust insurance pool (19121 CU)
+PASS  initialize Rust insurance pool (20621 CU)
 PASS  grant pool custody (15695 CU)
 PASS  custody policy 1: 7 matching Lean and Rust records, refused 2

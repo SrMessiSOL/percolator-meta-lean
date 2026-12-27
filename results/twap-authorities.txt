@@ -3,21 +3,45 @@ subledger_program.so  224504 bytes  sha256=f1991ab4f1627af44c6d1600a76c7b68d86d4
 twap_program.so  344640 bytes  sha256=4c300ad8cc058ae23582d0737a8a5134f9c4e556167e6164cc784d8c80467042
 market_controller_program.so  226112 bytes  sha256=5ba1aea1920950b4c55cbfc50d20ac3655e91640b2d229f72c9743f1593dbe5d
 InsurancePool.so  42800 bytes  sha256=97d3c35a5bbfdb89c09bf7729068300bd62068765eeda1e2d22a6265399e7aec
-Twap.so  15360 bytes  sha256=7da4e86fbcf528982baaa066e93e8da635bfe9cc6c33a21edfb641c2e7ac153d
+Twap.so  24104 bytes  sha256=400406cd2692c602a2deedc8caeec1d4bb49a89fc128ca1781ff313059e9841e
+Comparing Rust and Lean. Rejections compare rollback, not error numbers.
 futarchy.so  sha256=085fd650747e7c1a0dc15f3d455f60edf165ed08faab744b2b99efe99960497a
 squads.so  sha256=dec8d3e0fae58c7c8f2416e5f67c25e673f047afd6dd2bba4a47e0b29a01d34c
 Offline signed LiteSVM. Local mints, simulated Squads global config and clock.
-PASS  Rust InitConfig reject - fresh local MetaDAO multisig, two members, delay 0
-PASS  Rust InitConfig reject - synthetic two members, delay 604800
-PASS  Rust InitConfig reject - synthetic two members, DAO has all permissions, delay 604800
-PASS  Rust InitConfig reject - synthetic 1 of 1, delay 604799
-PASS  Rust InitConfig reject - synthetic 1 of 1, vote and execute only
-PASS  Rust InitConfig reject - synthetic 1 of 1, different config authority
-PASS  Rust InitConfig reject - synthetic 1 of 1, different member
-PASS  Rust InitConfig reject - synthetic 1 of 1, wrong multisig owner
-PASS  Rust InitConfig accept - synthetic 1 of 1, same DAO, all permissions, delay 604800
-PASS  authority A, disposable signer, synthetic Squads 1 of 1, delay 604800
-      Rust InitConfig accepted. Rust and Lean matched 22 custody records, 12 rejected.
-PASS  authority B, disposable signer, synthetic Squads 1 of 1, delay 604800
-      Rust InitConfig accepted. Rust and Lean matched 22 custody records, 12 rejected.
-The 22 cases are repeated per key. Only Rust initializes TWAP. No alternative DAO program voted.
+PASS  InitConfig reject - fresh local MetaDAO multisig, two members, delay 0
+PASS  InitConfig reject - synthetic two members, delay 604800
+PASS  InitConfig reject - two members, DAO has all permissions, delay 604800
+PASS  InitConfig reject - 1 of 1, delay 604799
+PASS  InitConfig reject - vote and execute only
+PASS  InitConfig reject - different config authority
+PASS  InitConfig reject - different member
+PASS  InitConfig reject - wrong multisig owner
+PASS  InitConfig reject - threshold two
+PASS  InitConfig reject - invalid collector option
+PASS  InitConfig reject - wrong discriminator
+PASS  InitConfig reject - short header
+PASS  InitConfig reject - missing collector
+PASS  InitConfig reject - truncated member
+PASS  InitConfig reject - truncated collector layout
+PASS  InitConfig reject - missing payer signature
+PASS  InitConfig reject - wrong config PDA
+PASS  InitConfig reject - wrong system program
+PASS  InitConfig reject - missing system account
+PASS  InitConfig reject - trailing payload
+PASS  InitConfig reject - payer below rent
+PASS  InitConfig reject - prefunded foreign-owned PDA
+PASS  InitConfig accept - 1 of 1, same DAO, delay 604800 (repeat refused)
+PASS  InitConfig accept - optional collector, delay 604801
+PASS  InitConfig accept - prefunded 1 lamports
+PASS  InitConfig accept - prefunded 2784000 lamports
+PASS  InitConfig accept - prefunded 2784123 lamports
+PASS  InitConfig accept - fully prefunded, readonly payer
+PASS  InitConfig accept - named authority is payer
+PASS  InitConfig accept - 9 accounts including unused trailing accounts
+PASS  InitConfig accept - 14 accounts including unused trailing accounts
+PASS  InitConfig matrix, 32 matching records, 9 accepted, 23 rejected, rent floor 2784000 lamports
+PASS  InitConfig accept - disposable authority, 1 of 1, delay 604800
+PASS  authority A, synthetic Squads 1 of 1, 22 matching custody records, 12 rejected.
+PASS  InitConfig accept - disposable authority, 1 of 1, delay 604800
+PASS  authority B, synthetic Squads 1 of 1, 22 matching custody records, 12 rejected.
+The 22 custody cases repeat per key. No alternative DAO program voted.

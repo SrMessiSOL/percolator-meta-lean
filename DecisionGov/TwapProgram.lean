@@ -1,5 +1,4 @@
-import DecisionGov.Adapter
-import LeanSVM.CPI
+import DecisionGov.InsurancePoolProgram
 
 /-! TWAP configuration, book setters and pool custody from d1a147c.
     The first transfer and every setter require Squads. A live owner exit
@@ -8,6 +7,101 @@ set_option autoImplicit false
 namespace DecisionGov.TwapProgram
 open LeanSVM LeanSVM.AccountView
 open Adapter (check seed same)
+
+/-- The runtime represents a repeated account by the index of its first slot.
+    Resolve that index before reading a key, owner or data, including when
+    the payer also serves as the named governance authority. -/
+@[noinline] def accountAt (input slot : Ptr) (index : UInt64) : SolanaM AccountView := do
+  let d ← loadU8 slot 0
+  if d == ABI.nonDupMarker then return slot
+  check (d.toUInt64 < index)
+  let first ← Input.skipAccounts (Input.firstAccount input) d.toUInt64
+  AccountView.requireNonDup first
+  return first
+
+@[inline] def nonzeroKey (k : Ptr) : SolanaM Unit := do
+  check (((← loadU64 k 0) ||| (← loadU64 k 8) ||| (← loadU64 k 16) ||| (← loadU64 k 24)) != 0)
+
+/-- The Borsh optional rent collector shifts the count and member by 32 bytes.
+    The sole member and the configuration authority must both name the DAO. -/
+@[noinline] def validateControl (ms dao : AccountView) : SolanaM Unit := do
+  let owner := ownerPtr ms
+  SolanaM.require ((← loadU64 owner 0) == 0x6823e247cec48106 &&
+    (← loadU64 owner 8) == 0x09af87c85e55b1b8 && (← loadU64 owner 16) == 0xf5a36cb6fb7efc2e &&
+    (← loadU64 owner 24) == 0xa8b79cacd468bf2f) Err.illegalOwner
+  nonzeroKey (keyPtr dao)
+  let n ← dataLen ms
+  check (n >= 133)
+  check ((← readDataU64 ms 0) == 0xec4fa144ba7974e0)
+  same (dataPtr ms + 40) (keyPtr dao)
+  check ((← loadU16 (dataPtr ms) 72) == 1)
+  check ((← readDataU32 ms 74) >= 604800)
+  let collector ← readDataU8 ms 94
+  check (collector <= 1)
+  let shift := collector.toUInt64 * 32
+  check (n >= 133 + shift)
+  let tail := dataPtr ms + shift
+  check ((← loadU32 tail 96) == 1)
+  same (tail+100) (keyPtr dao)
+  check ((← loadU8 tail 132) == 7)
+
+@[inline] def authoritySeeds (w text : Ptr) (c : AccountView) : SolanaM Unit := do
+  -- market-0-twap
+  storeU64 text 0 0x302d74656b72616d
+  storeU64 text 8 0x706177742d
+  seed w 0 text 13
+  seed w 16 (keyPtr c) 32
+
+/-- TWAP InitConfig, tag 0. No signer is required from the DAO at creation.
+    The floor stays at u128::MAX until the separate handoff or floor setter. -/
+@[noinline] def initConfig (input : Ptr) : SolanaM Unit := do
+  let (payer,coinSlot,marketSlot,cSlot,msSlot,daoSlot,engineSlot,sysSlot,ix,program) ← Input.parse8 input
+  SolanaM.require (ix.len == 1) Err.invalidInstructionData
+  SolanaM.require ((← loadU8 ix.ptr 0) == 0) Err.invalidInstructionData
+  AccountView.requireNonDup payer
+  AccountView.requireSigner payer
+  let coin ← accountAt input coinSlot 1
+  let market ← accountAt input marketSlot 2
+  let c ← accountAt input cSlot 3
+  let ms ← accountAt input msSlot 4
+  let dao ← accountAt input daoSlot 5
+  let engine ← accountAt input engineSlot 6
+  let sys ← accountAt input sysSlot 7
+  CPI.checkSystemProg sys
+  validateControl ms dao
+  nonzeroKey (keyPtr engine)
+  -- Six config seeds including the bump, signer descriptor, seed literal,
+  -- output address and bump. Authority derivation uses a separate buffer.
+  let w ← stackAlloc 264
+  storeU64 w 112 0x6e6f635f70617774
+  storeU64 w 120 0x676966
+  seed w 0 (w+112) 11
+  seed w 16 (keyPtr market) 32
+  seed w 32 (keyPtr ms) 32
+  seed w 48 (keyPtr coin) 32
+  seed w 64 (keyPtr engine) 32
+  SolanaM.require ((← tryFindProgramAddress w 5 program (w+128) (w+160)) == 0) Err.invalidSeeds
+  SolanaM.require (← pubkeyEq (w+128) (keyPtr c)) Err.invalidSeeds
+  SolanaM.require ((← dataLen c) == 0) Err.accountAlreadyInitialized
+  AccountView.requireWritable c
+  authoritySeeds (w+168) (w+200) c
+  SolanaM.require ((← tryFindProgramAddress (w+168) 2 program (w+216) (w+248)) == 0) Err.invalidSeeds
+  seed w 80 (w+160) 1
+  seed w 96 w 6
+  InsurancePoolProgram.createPda payer c sys program (w+96) 272
+  -- Allocate creates a zeroed buffer, including all carry and custody fields.
+  let p := dataPtr c
+  storeU64 p 0 0x3147464350415754
+  pubkeyCopy (p+8) (keyPtr coin)
+  pubkeyCopy (p+40) (keyPtr market)
+  pubkeyCopy (p+72) (keyPtr engine)
+  pubkeyCopy (p+104) (keyPtr ms)
+  pubkeyCopy (p+136) (keyPtr dao)
+  storeU16 p 168 8000
+  storeU8 p 171 (← loadU8 w 160)
+  storeU8 p 172 (← loadU8 w 248)
+  storeU64 p 173 0xffffffffffffffff
+  storeU64 p 181 0xffffffffffffffff
 
 @[inline] def requireSquadsVault (vault config : AccountView) : SolanaM Unit := do
   let w ← stackAlloc 176
@@ -47,15 +141,24 @@ open Adapter (check seed same)
   identity vault config program
   SolanaM.require (← isSigner vault) Err.missingRequiredSignature
 
+/-- The auction split uses a policy-dependent denominator. Changing that
+    split preserves the two fixed-denominator carries in the lower digits. -/
+@[inline] def resetSplit (c : AccountView) : SolanaM Unit := do
+  let packed := dataPtr c + remainderAt (← dataLen c)
+  let lower := (← readRemainders packed) % 100000000
+  storeU32 packed 0 lower.toUInt32
+  storeU8 packed 4 0
+
+@[inline] def clearPadding (c : AccountView) : SolanaM Unit := do
+  if (← dataLen c) == 232 then storeU16 (dataPtr c) 230 0
+  if (← dataLen c) == 264 then storeU16 (dataPtr c) 262 0
+
 @[inline] def reconfigure (c : AccountView) (ix : ByteSlice) : SolanaM Unit := do
   SolanaM.require (ix.len == 3) Err.invalidInstructionData
   let bps ← loadU16 ix.ptr 1
   let savings ← loadU16 (dataPtr c) 189
   SolanaM.require (bps.toUInt64 + savings.toUInt64 <= 10000) Err.invalidInstructionData
-  let packed := dataPtr c + remainderAt (← dataLen c)
-  let lower := (← readRemainders packed) % 100000000
-  storeU32 packed 0 lower.toUInt32
-  storeU8 packed 4 0
+  resetSplit c
   storeU16 (dataPtr c) 168 bps
 
 /-- The two limbs of the floor are unsigned and serialized little-endian. -/
@@ -79,11 +182,48 @@ open Adapter (check seed same)
   else
     SolanaM.require (tag == 4) Err.invalidInstructionData
     setReservedFloor c ix
-  -- The old serializers cleared the two trailing padding bytes.
-  if (← dataLen c) == 232 then storeU16 (dataPtr c) 230 0
-  if (← dataLen c) == 264 then storeU16 (dataPtr c) 262 0
+  clearPadding c
 
-@[inline] def changeBook (vault c b : AccountView) (ix : ByteSlice) (program : Ptr) : SolanaM Unit := do
+/-- SPL Token's 165-byte Account. Both destinations require an initialized
+    account without delegation or close authority. A native option is valid. -/
+@[noinline] def cleanToken (acc : AccountView) : SolanaM Unit := do
+  let p := ownerPtr acc
+  SolanaM.require ((← loadU64 p 0) == CPI.TOKEN_PROG_W0 &&
+    (← loadU64 p 8) == CPI.TOKEN_PROG_W1 && (← loadU64 p 16) == CPI.TOKEN_PROG_W2 &&
+    (← loadU64 p 24) == CPI.TOKEN_PROG_W3) Err.illegalOwner
+  check ((← dataLen acc) == 165)
+  check ((← readDataU32 acc 72) == 0 && (← readDataU8 acc 108) == 1)
+  check ((← readDataU32 acc 109) <= 1 && (← readDataU64 acc 121) == 0)
+  check ((← readDataU32 acc 129) == 0)
+
+/-- Savings consume surplus beside the auction. Buybacks split purchased COIN.
+    The pinned setter checks savings ownership. It defers mint matching. -/
+@[noinline] def setEconomics (input : Ptr) : SolanaM Unit := do
+  let (vault,c,s,ix,program) ← Input.parse3 input
+  SolanaM.require (ix.len == 5) Err.invalidInstructionData
+  header vault c program
+  AccountView.requireWritable c
+  let savings ← loadU16 ix.ptr 1
+  let buyback ← loadU16 ix.ptr 3
+  let auction ← loadU16 (dataPtr c) 168
+  SolanaM.require (savings.toUInt64 + auction.toUInt64 <= 10000 && buyback <= 10000)
+    Err.invalidInstructionData
+  let dest ← accountAt input s 2
+  if savings > 0 then
+    nonzeroKey (keyPtr dest)
+    cleanToken dest
+    let w ← stackAlloc 96
+    authoritySeeds w (w+48) c
+    seed w 32 (dataPtr c+172) 1
+    SolanaM.require ((← createProgramAddress w 3 program (w+64)) == 0) Err.invalidSeeds
+    same (dataPtr dest+32) (w+64)
+  resetSplit c
+  storeU16 (dataPtr c) 189 savings
+  storeU16 (dataPtr c) 191 buyback
+  pubkeyCopy (dataPtr c+193) (keyPtr dest)
+  clearPadding c
+
+@[inline] def writableBook (vault c b : AccountView) (program : Ptr) : SolanaM Unit := do
   header vault c program
   AccountView.requireNonDup b
   SolanaM.require (← pubkeyEq (ownerPtr b) program) Err.illegalOwner
@@ -91,6 +231,38 @@ open Adapter (check seed same)
   check ((← dataLen b) >= 5996)
   check ((← readDataU64 b 0) == 0x314b4f4250415754)
   same (dataPtr b + 8) (keyPtr c)
+
+/-- The send destination must hold the book's COIN and stay separate from
+    escrow, settlement and holding. Burn mode always clears the destination. -/
+@[noinline] def setCoinSink (input : Ptr) : SolanaM Unit := do
+  let (vault,c,b,ix,program) ← Input.parse3 input
+  SolanaM.require (ix.len == 2 || ix.len == 10) Err.invalidInstructionData
+  let mode ← loadU8 ix.ptr 1
+  SolanaM.require (mode <= 1) Err.invalidInstructionData
+  writableBook vault c b program
+  let p := dataPtr b
+  if mode == 1 then
+    SolanaM.require ((← Input.numAccounts input) >= 4) Err.notEnoughAccountKeys
+    let dest ← accountAt input (← nextCursor b) 3
+    let k := keyPtr dest
+    check (!(← pubkeyEq k (p+104)))
+    check (!(← pubkeyEq k (p+136)))
+    check (!(← pubkeyEq k (p+252)))
+    cleanToken dest
+    same (dataPtr dest) (p+40)
+    let cutoff ← if ix.len == 10 then loadU64 ix.ptr 2 else pure 0xffffffffffffffff
+    pubkeyCopy (p+168) k
+    storeU64 p 292 cutoff
+  else
+    storeU64 p 168 0
+    storeU64 p 176 0
+    storeU64 p 184 0
+    storeU64 p 192 0
+    storeU64 p 292 0xffffffffffffffff
+  storeU8 p 249 mode
+
+@[inline] def changeBook (vault c b : AccountView) (ix : ByteSlice) (program : Ptr) : SolanaM Unit := do
+  writableBook vault c b program
   let tag ← loadU8 ix.ptr 0
   if tag == 6 then
     SolanaM.require (ix.len == 33) Err.invalidInstructionData
@@ -184,10 +356,7 @@ open Adapter (check seed same)
     three seeds, a signer, seed text and the derived authority. -/
 @[inline] def signer (w : Ptr) (c auth : AccountView) (program : Ptr) : SolanaM Unit := do
   AccountView.requireNonDup auth
-  storeU64 w 864 0x302d74656b72616d
-  storeU64 w 872 0x706177742d
-  seed w 800 (w+864) 13
-  seed w 816 (keyPtr c) 32
+  authoritySeeds (w+800) (w+864) c
   seed w 832 (dataPtr c+172) 1
   seed w 848 (w+800) 3
   check ((← createProgramAddress (w+800) 3 program (w+880)) == 0)
@@ -300,19 +469,21 @@ open Adapter (check seed same)
   writeDataU8 c 266 1
 
 def dispatch (input : Ptr) : SolanaM Unit := do
-  let n ← Input.numAccounts input
-  if n == 6 then return ← accept input
-  if n == 7 || n == 14 then return ← recover input
-  if (← Input.numAccounts input) == 2 then
+  let (n,_,data,_) ← Input.parseIxOnly input
+  SolanaM.require (data.len > 0) Err.invalidInstructionData
+  let tag ← loadU8 data.ptr 0
+  if tag == 0 then return ← initConfig input
+  if tag == 10 then return ← setCoinSink input
+  if tag == 14 then return ← setEconomics input
+  if tag == 15 && n == 6 then return ← accept input
+  if tag == 16 && (n == 7 || n == 14) then return ← recover input
+  if tag == 2 || tag == 4 then
     let (vault,c,ix,program) ← Input.parse2 input
-    SolanaM.require (ix.len > 0) Err.invalidInstructionData
     changeConfig vault c ix program
   else
+    SolanaM.require (tag == 6 || tag == 12) Err.invalidInstructionData
     let (vault,c,b,ix,program) ← Input.parse3 input
-    SolanaM.require (ix.len > 0) Err.invalidInstructionData
-    let tag ← loadU8 ix.ptr 0
-    if tag == 2 || tag == 4 then changeConfig vault c ix program
-    else changeBook vault c b ix program
+    changeBook vault c b ix program
 
 def entrypoint (input : Ptr) (s : SvmState) : UInt64 × SvmState :=
   SolanaM.runEntry (dispatch input) s

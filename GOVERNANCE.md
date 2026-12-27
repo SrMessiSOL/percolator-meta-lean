@@ -32,4 +32,4 @@ The [signed replay](results/governance-scope.txt) commits a second address throu
 
 ## TWAP is separate
 
-[Compatibility tests](results/twap-authorities.txt) use the Rust TWAP initializer. It rejects the multisig created by the pinned Futarchy fixture. It accepts a simulated one-member version with all permissions and a seven-day delay. Two independent test authorities also exercise signed custody in Squads. Neither test substitutes a different voting system for MetaDAO. No funds or votes reached a public network.
+[Compatibility tests](results/twap-authorities.txt) run the Rust and Lean TWAP initializers. Both reject the multisig created by the pinned Futarchy fixture. Both accept a simulated one-member version with all permissions and a seven-day delay. Two independent test authorities then exercise signed custody with Lean-created configurations. The [policy tests](results/twap-policy.txt) use a one-member Squads fixture to configure savings, buybacks and the COIN destination. They do not exercise another DAO's voting system. No funds or votes reached a public network.

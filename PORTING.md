@@ -25,7 +25,7 @@ Each crate links to a row for every function with its original source and a Lean
 | [twap-program](port/twap-program.md) | 62 | 11 | 16 | 35 | 0 | 0 |
 | **Total** | **431** | 180 | 120 | 131 | 0 | 0 |
 
-Rows with sBPF and test links have a compiled handler exercised in a signed local LiteSVM bank. Market initialization uses a recording callee and a [separate Rust v16 comparison](RUNTIME.md#v16-market-initialization). The setter and lock tests use initialized fixture accounts. These tests do not establish equivalence with the Rust programs.
+See the [signed instruction inventory](RUNTIME_COVERAGE.md) for executable coverage. Rows with sBPF and test links have a compiled handler exercised in a signed local LiteSVM bank. Market initialization uses a recording callee and a [separate Rust v16 comparison](RUNTIME.md#v16-market-initialization). The setter and lock tests use initialized fixture accounts. These tests do not establish equivalence with the Rust programs.
 
 ## Integration boundary
 
