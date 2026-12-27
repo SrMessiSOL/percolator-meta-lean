@@ -37,6 +37,8 @@ TESTED = {
     ('twap-program', 0): ('TwapProgram.initConfig', CONFIG),
     ('twap-program', 2): ('TwapProgram.reconfigure', SETTERS),
     ('twap-program', 4): ('TwapProgram.setReservedFloor', SETTERS),
+    ('twap-program', 5): ('TwapProgram.initBook', ('Twap', 'twap_book_init', 'twap-book-init',
+                                                 'PASS  TWAP InitBook (tag 5) Rust/Lean')),
     ('twap-program', 6): ('TwapProgram.changeBook', SETTERS),
     ('twap-program', 10): ('TwapProgram.setCoinSink', (*POLICY, 'PASS  TWAP SetCoinSink (tag 10)')),
     ('twap-program', 12): ('TwapProgram.changeBook', SETTERS),

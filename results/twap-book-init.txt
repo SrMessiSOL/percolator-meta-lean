@@ -1,0 +1,4 @@
+twap_program.so  344640 bytes  sha256=4c300ad8cc058ae23582d0737a8a5134f9c4e556167e6164cc784d8c80467042
+Twap.so  30904 bytes  sha256=d2e4213fa504975f89f13f08e120312de48cb81d791ad4140accf6238946d0c5
+PASS  TWAP InitBook (tag 5) Rust/Lean 54 signed comparisons, 14 applied, 40 refused, including one Squads timelock
+PASS  Rust/Lean continuous TWAP tags 0, 5, 14, 10. Squads refused all three at 604799 seconds and executed at 604800. Matching accounts and vault rent.

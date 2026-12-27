@@ -126,6 +126,7 @@ jobs:
           python -Bs scripts/insurance_custody.py build/rust-elf
           python -Bs scripts/twap_authorities.py build/rust-elf
           python -Bs scripts/twap_policy.py build/rust-elf
+          python -Bs scripts/twap_book_init.py build/rust-elf
 
   dispatch:
     runs-on: ubuntu-24.04

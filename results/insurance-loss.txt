@@ -1,9 +1,9 @@
 percolator_prog.so  1043672 bytes  sha256=8c1d180ec7a0a37edb07069615e33e26659998452c0cbc0f4f4e9b22351bc961
 subledger_program.so  224504 bytes  sha256=f1991ab4f1627af44c6d1600a76c7b68d86d477a440448afdb7ac04539cf9aee
-InsurancePool.so  42800 bytes  sha256=97d3c35a5bbfdb89c09bf7729068300bd62068765eeda1e2d22a6265399e7aec
+InsurancePool.so  42800 bytes  sha256=2777710d9b606e73444032fd7fc7c3247db4a2205233f0c7140f866468b695cb
 Synthetic changes to v16 domain budgets, spending, mint supply and vault balance
 PASS  initialize Rust insurance pool (17621 CU)
-PASS  grant pool custody (17195 CU)
+PASS  grant pool custody (15695 CU)
 PASS  policy 0, partial loss: 6 matching Lean and Rust records, refused 1, payouts [60, 52], reserve 1
 PASS  policy 0, total loss: 4 matching Lean and Rust records, refused 2, payouts [0, 0], reserve 0
 PASS  policy 0, recapitalization: 5 matching Lean and Rust records, refused 0, payouts [0, 51], reserve 0
@@ -12,8 +12,8 @@ PASS  policy 0, equal entry surplus: 4 matching Lean and Rust records, refused 0
 PASS  policy 0, wide shares: 3 matching Lean and Rust records, refused 0, payouts [28587302322286, 0], reserve 1
 PASS  policy 0, wide products: 5 matching Lean and Rust records, refused 0, payouts [1, 35184372088955], reserve 0
 PASS  policy 0, capacity rescale: 5 matching Lean and Rust records, refused 0, payouts [35184372088955, 1], reserve 0
-PASS  initialize Rust insurance pool (20621 CU)
-PASS  grant pool custody (15695 CU)
+PASS  initialize Rust insurance pool (31121 CU)
+PASS  grant pool custody (17195 CU)
 PASS  surplus policy setup: 2 matching Lean and Rust records
 PASS  policy 1, partial loss: 6 matching Lean and Rust records, refused 1, payouts [60, 52], reserve 1
 PASS  policy 1, total loss: 4 matching Lean and Rust records, refused 2, payouts [0, 0], reserve 0

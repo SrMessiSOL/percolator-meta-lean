@@ -136,7 +136,7 @@ GAP = {
     "sim": "Replay the original farm scenarios against the same market and token accounts.",
     "subledger": "The executables cover locks, principal checks and a [v16 insurance profile](../RUNTIME.md#insurance-pool) including losses, surplus, share resets and the TWAP handoff. Legacy exits, reserved collateral and terminal returns remain outside that profile. A 96-byte position has no persistent lock bit.",
     "twap": "The [surplus driver](../scripts/surplus_reference.rs) compares host-side losses, floor recovery, bid ordering, scheduled pulls and burns. Test PDA derivation, escrow and the remaining bid-book transitions against the pinned client.",
-    "twap-program": "The executable covers configuration creation, six Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, escrow, auction settlement, burn and shutdown on the runtime.",
+    "twap-program": "The executable covers configuration and book creation, six Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, bid escrow, auction settlement, burn and shutdown on the runtime.",
 }
 
 
@@ -380,6 +380,8 @@ def generate(repo):
             reference += " · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/insurance-custody.txt)"
         if crate == "twap-program" and symbol in ("process_init_config", "validate_metadao_squads_control"):
             reference += " · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-authorities.txt)"
+        if crate == "twap-program" and symbol == "process_init_book":
+            reference += " · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-book-init.txt)"
         if crate == "twap-program" and symbol in ("process_set_economics", "process_set_coin_sink",
                                                   "load_coin_sink", "validate_coin_sink_configuration"):
             reference += " · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-policy.txt)"

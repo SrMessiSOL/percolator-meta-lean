@@ -53,7 +53,9 @@ open Adapter (check same seed)
   let bits ← loadU64 r 8
   -- Support the current 1.0 threshold and the historical 2.0 exactly.
   check (bits == 0x3ff0000000000000 || bits == 0x4000000000000000)
-  check (size <= 272 && rate > 0 && rate <= 0xffffffff)
+  -- The same allocator serves positions, pools, TWAP configs and auction books.
+  -- With at most 5,996 bytes, even the maximum allowed rate times 2 fits u64.
+  check (size <= 5996 && rate > 0 && rate <= 0xffffffff)
   let base := rate * (size + 128)
   return if bits == 0x4000000000000000 then base * 2 else base
 

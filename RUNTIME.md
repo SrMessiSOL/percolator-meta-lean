@@ -1,6 +1,6 @@
 # Signed runtime tests
 
-The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 19 of 67 original instruction tags exercised in four separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
+The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 20 of 67 original instruction tags exercised in four separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
 
 | Program | Original tag | Test evidence |
 |---|---|---|
@@ -13,6 +13,7 @@ The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](R
 | TWAP | 15, 16 | Import the protected principal, rotate three v16 roles and return them for a live owner exit or a Squads recovery. |
 | TWAP | 2 | The auction share plus savings cannot exceed 10,000 bps. Reconfiguration clears the auction split carry and keeps the other two digits. |
 | TWAP | 4 | After the initial floor is set, only unchanged or higher values are accepted. Returning to the unset sentinel fails. |
+| TWAP | 5 | Initialize a 32-slot auction book after Squads approval. Set the reserve, round duration, fee, destination and cutoff. |
 | TWAP | 6, 12 | The book must belong to this config. A zero reserve denominator and a bid fee increase are rejected. |
 | TWAP | 10 | Set burn mode or a COIN destination with an optional cutoff. Reject escrow, settlement and holding as destinations. |
 | TWAP | 14 | Set the savings and buyback shares, validate the savings authority and reset only the auction split carry. |
@@ -125,6 +126,10 @@ The [configuration replay](scripts/twap_authorities.py) compares account data, o
 
 The [policy replay](scripts/twap_policy.py) runs 68 Squads proposals and two direct calls without a vault signature in each implementation. It compares the changed bytes and rollback. With nonzero savings, tag 14 checks the SPL account's authority against the TWAP PDA. Like the pinned Rust setter, it does not check the mint at this stage. Tag 10 checks the COIN mint and excludes the book's custody addresses. These setters configure future transfers. No auction, burn or buyback executes in this test.
 
+The [book initialization replay](scripts/twap_book_init.py) uses each program's own newly created configuration and a one-member test multisig. It checks all 5,996 book bytes, the signer, account ownership, rent and System calls. An early attempt must stop at Squads. A send cutoff exactly at the first round end is valid. With the same token on both sides, the two escrow accounts may coincide, but the COIN destination must be separate. The [signed results](results/twap-book-init.txt) include prefunding and rejected attempts. The tests supply the token accounts and simulate time.
+
+A second replay keeps the same configuration and book throughout. It initializes the configuration, then executes three Squads proposals to create the book, change the economic settings and set the COIN destination. Each proposal is tried one second before its timelock and again at the exact release timestamp. It compares all four operations in separate Rust and Lean banks.
+
 ### Live custody
 
 The [custody replay](scripts/insurance_custody.py) compares the Rust Subledger and TWAP pair with both Lean programs in separate banks. It uses the Rust controller, Rust TWAP initialization, Squads, v16 and SPL Token. A disposable member serves as the named authority. A live owner exit combines role rotation and redemption in one transaction. This test requests 400,000 compute units for that path on both implementations. The default 200,000 was insufficient for some account addresses. The [29 comparisons](results/insurance-custody.txt) include the seven-day timelock, all three roles, a protected floor greater than 2^64, a full owner exit, a public re-handoff and Squads recovery. Stale withdrawal snapshots and a redirected destination must roll back the rotations too. With surplus, the initial handoff requires all owner claims to be gone. Seven donated atoms and their unowned pricing shares remain in the test after the last claim.
@@ -139,6 +144,7 @@ python -Bs scripts/insurance_loss.py "$CARGO_TARGET_DIR/deploy"
 python -Bs scripts/insurance_custody.py "$CARGO_TARGET_DIR/deploy"
 python -Bs scripts/twap_authorities.py "$CARGO_TARGET_DIR/deploy"
 python -Bs scripts/twap_policy.py "$CARGO_TARGET_DIR/deploy"
+python -Bs scripts/twap_book_init.py "$CARGO_TARGET_DIR/deploy"
 ```
 
 ## Dispatch compatibility

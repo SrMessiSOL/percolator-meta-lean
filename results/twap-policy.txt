@@ -1,4 +1,4 @@
 twap_program.so  344640 bytes  sha256=4c300ad8cc058ae23582d0737a8a5134f9c4e556167e6164cc784d8c80467042
-Twap.so  24104 bytes  sha256=400406cd2692c602a2deedc8caeec1d4bb49a89fc128ca1781ff313059e9841e
+Twap.so  30904 bytes  sha256=d2e4213fa504975f89f13f08e120312de48cb81d791ad4140accf6238946d0c5
 PASS  TWAP SetCoinSink (tag 10) 36 signed comparisons, 10 applied, 26 refused
 PASS  TWAP SetEconomics (tag 14) 34 signed comparisons, 10 applied, 24 refused

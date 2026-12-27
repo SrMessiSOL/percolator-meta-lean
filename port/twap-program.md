@@ -2,7 +2,7 @@
 
 [Inventory and definitions](../PORTING.md)
 
-The executable covers configuration creation, six Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, escrow, auction settlement, burn and shutdown on the runtime.
+The executable covers configuration and book creation, six Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, bid escrow, auction settlement, burn and shutdown on the runtime.
 
 | Rust symbol | File | Evidence | Lean counterpart |
 |---|---|---|---|
@@ -59,7 +59,7 @@ The executable covers configuration creation, six Squads-controlled setters, liv
 | [`load_coin_sink`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L2835-L2847) | src/lib.rs L2835 | Part | [`DecisionGov.TwapWire.loadCoinSink`](../DecisionGov/TwapWire.lean#L266) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-policy.txt) |
 | [`validate_coin_sink_configuration`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L2849-L2855) | src/lib.rs L2849 | Part | [`DecisionGov.TwapWire.validateCoinSinkConfiguration`](../DecisionGov/TwapWire.lean#L271) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-policy.txt) |
 | [`validate_clean_owner_token_account`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L2857-L2876) | src/lib.rs L2857 | Part | [`DecisionGov.TwapWire.validateCleanOwnerTokenAccount`](../DecisionGov/TwapWire.lean#L274) |
-| [`process_init_book`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L2889-L3054) | src/lib.rs L2889 | Part | [`DecisionGov.TwapWire.processInitBook`](../DecisionGov/TwapWire.lean#L355) |
+| [`process_init_book`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L2889-L3054) | src/lib.rs L2889 | Part | [`DecisionGov.TwapWire.processInitBook`](../DecisionGov/TwapWire.lean#L355) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-book-init.txt) |
 | [`process_set_reserve`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L3058-L3089) | src/lib.rs L3058 | Part | [`DecisionGov.TwapWire.processSetReserve`](../DecisionGov/TwapWire.lean#L333) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-sbf.txt) |
 | [`process_set_coin_sink`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L3096-L3150) | src/lib.rs L3096 | Part | [`DecisionGov.TwapWire.processSetCoinSink`](../DecisionGov/TwapWire.lean#L345) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-policy.txt) |
 | [`process_set_bid_fee`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L3155-L3186) | src/lib.rs L3155 | Part | [`DecisionGov.TwapWire.processSetBidFee`](../DecisionGov/TwapWire.lean#L339) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-sbf.txt) |

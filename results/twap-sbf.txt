@@ -1,7 +1,7 @@
-Twap.so  24104 bytes  sha256=400406cd2692c602a2deedc8caeec1d4bb49a89fc128ca1781ff313059e9841e
+Twap.so  30904 bytes  sha256=d2e4213fa504975f89f13f08e120312de48cb81d791ad4140accf6238946d0c5
 PASS  Squads queues vault transaction (23518 CU)
 PASS  Squads opens proposal (12954 CU)
-PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 49826 CU
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
 PASS  initialize_proposal (29683 CU)
 PASS  stake_to_proposal (46183 CU)
 PASS  stake_to_proposal (42731 CU)
@@ -11,9 +11,9 @@ PASS  50% of each spot reserve backs both conditional outcomes
 PASS  trader collateral split, 8 signed conditional swaps, 152143-301665 CU per swap, TWAPs 1057312494752 / 1021139918845
 PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
 PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 213918 CU
-PASS  Squads executes TWAP (23711 CU)
+PASS  Squads executes TWAP (23712 CU)
 PASS  eight signed swaps -> MetaDAO -> Squads -> TWAP floor applied
-Twap.so  24104 bytes  sha256=400406cd2692c602a2deedc8caeec1d4bb49a89fc128ca1781ff313059e9841e
+Twap.so  30904 bytes  sha256=d2e4213fa504975f89f13f08e120312de48cb81d791ad4140accf6238946d0c5
 PASS  Squads queues vault transaction (23578 CU)
 PASS  Squads opens proposal (13014 CU)
 PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU

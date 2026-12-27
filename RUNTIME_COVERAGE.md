@@ -1,6 +1,6 @@
 # Signed instruction coverage
 
-**19 of 67 Rust instruction tags (28.4%)** have a signed Lean and Rust comparison in local LiteSVM banks. Each tag counts once per program, regardless of how many cases ran. This measures the breadth of testing. It does not measure overall completion or establish equivalence for all inputs.
+**20 of 67 Rust instruction tags (29.9%)** have a signed Lean and Rust comparison in local LiteSVM banks. Each tag counts once per program, regardless of how many cases ran. This measures the breadth of testing. It does not measure overall completion or establish equivalence for all inputs.
 
 The denominator comes from the six program entrypoints in [percolator-meta at `d1a147cc36d3`](https://github.com/aeyakovenko/percolator-meta/tree/d1a147cc36d3302fc2115d77a8adae7b4fa87241). It excludes unused numbers, library helpers and instructions sent to the external v16 engine. The [function inventory](PORTING.md) and the [Percolator Lean governance adapter](INTEGRATION.md) use different units and are tracked separately.
 
@@ -11,7 +11,7 @@ The denominator comes from the six program entrypoints in [percolator-meta at `d
 | [market-controller](port/market-controller.md) | 1/12 | 1 | 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 |
 | [residual-distributor](port/residual-distributor.md) | 0/7 | None | 0, 1, 2, 4, 5, 6, 7 |
 | [subledger](port/subledger.md) | 9/14 | 3, 4, 5, 6, 7, 8, 10, 11, 13 | 0, 1, 2, 9, 12 |
-| [twap-program](port/twap-program.md) | 9/21 | 0, 2, 4, 6, 10, 12, 14, 15, 16 | 3, 5, 7, 8, 9, 11, 13, 17, 18, 19, 20, 21 |
+| [twap-program](port/twap-program.md) | 10/21 | 0, 2, 4, 5, 6, 10, 12, 14, 15, 16 | 3, 7, 8, 9, 11, 13, 17, 18, 19, 20, 21 |
 
 ## Executed paths
 
@@ -32,6 +32,7 @@ Each row requires at least one accepted transaction reaching that Lean handler. 
 | twap-program | 0 | [`IX_INIT_CONFIG`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L578) | [`TwapProgram.initConfig`](DecisionGov/TwapProgram.lean) | [Twap.so](build/Twap.so) | [Test](scripts/twap_authorities.py) · [Result](results/twap-authorities.txt) |
 | twap-program | 2 | [`IX_RECONFIGURE`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L579) | [`TwapProgram.reconfigure`](DecisionGov/TwapProgram.lean) | [Twap.so](build/Twap.so) | [Test](scripts/compare_programs.py) · [Result](results/compare-programs.txt) |
 | twap-program | 4 | [`IX_SET_RESERVED_FLOOR`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L580) | [`TwapProgram.setReservedFloor`](DecisionGov/TwapProgram.lean) | [Twap.so](build/Twap.so) | [Test](scripts/compare_programs.py) · [Result](results/compare-programs.txt) |
+| twap-program | 5 | [`IX_INIT_BOOK`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L582) | [`TwapProgram.initBook`](DecisionGov/TwapProgram.lean) | [Twap.so](build/Twap.so) | [Test](scripts/twap_book_init.py) · [Result](results/twap-book-init.txt) |
 | twap-program | 6 | [`IX_SET_RESERVE`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L583) | [`TwapProgram.changeBook`](DecisionGov/TwapProgram.lean) | [Twap.so](build/Twap.so) | [Test](scripts/compare_programs.py) · [Result](results/compare-programs.txt) |
 | twap-program | 10 | [`IX_SET_COIN_SINK`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L587) | [`TwapProgram.setCoinSink`](DecisionGov/TwapProgram.lean) | [Twap.so](build/Twap.so) | [Test](scripts/twap_policy.py) · [Result](results/twap-policy.txt) |
 | twap-program | 12 | [`IX_SET_BID_FEE`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L589) | [`TwapProgram.changeBook`](DecisionGov/TwapProgram.lean) | [Twap.so](build/Twap.so) | [Test](scripts/compare_programs.py) · [Result](results/compare-programs.txt) |

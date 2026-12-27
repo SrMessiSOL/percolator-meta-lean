@@ -184,17 +184,28 @@ open Adapter (check seed same)
     setReservedFloor c ix
   clearPadding c
 
-/-- SPL Token's 165-byte Account. Both destinations require an initialized
-    account without delegation or close authority. A native option is valid. -/
-@[noinline] def cleanToken (acc : AccountView) : SolanaM Unit := do
+/-- SPL Token's 165-byte Account. Book custody requires a valid delegate
+    encoding. The two policy destinations additionally disallow delegation. -/
+@[noinline] def tokenAccount (acc : AccountView) : SolanaM Unit := do
   let p := ownerPtr acc
   SolanaM.require ((← loadU64 p 0) == CPI.TOKEN_PROG_W0 &&
     (← loadU64 p 8) == CPI.TOKEN_PROG_W1 && (← loadU64 p 16) == CPI.TOKEN_PROG_W2 &&
     (← loadU64 p 24) == CPI.TOKEN_PROG_W3) Err.illegalOwner
   check ((← dataLen acc) == 165)
-  check ((← readDataU32 acc 72) == 0 && (← readDataU8 acc 108) == 1)
-  check ((← readDataU32 acc 109) <= 1 && (← readDataU64 acc 121) == 0)
+  check ((← readDataU32 acc 72) <= 1 && (← readDataU8 acc 108) == 1)
+  check ((← readDataU32 acc 109) <= 1)
   check ((← readDataU32 acc 129) == 0)
+
+@[noinline] def cleanToken (acc : AccountView) : SolanaM Unit := do
+  tokenAccount acc
+  check ((← readDataU32 acc 72) == 0 && (← readDataU64 acc 121) == 0)
+
+@[noinline] def ownedByAuthority (acc c : AccountView) (program : Ptr) : SolanaM Unit := do
+  let w ← stackAlloc 96
+  authoritySeeds w (w+48) c
+  seed w 32 (dataPtr c+172) 1
+  SolanaM.require ((← createProgramAddress w 3 program (w+64)) == 0) Err.invalidSeeds
+  same (dataPtr acc+32) (w+64)
 
 /-- Savings consume surplus beside the auction. Buybacks split purchased COIN.
     The pinned setter checks savings ownership. It defers mint matching. -/
@@ -212,16 +223,118 @@ open Adapter (check seed same)
   if savings > 0 then
     nonzeroKey (keyPtr dest)
     cleanToken dest
-    let w ← stackAlloc 96
-    authoritySeeds w (w+48) c
-    seed w 32 (dataPtr c+172) 1
-    SolanaM.require ((← createProgramAddress w 3 program (w+64)) == 0) Err.invalidSeeds
-    same (dataPtr dest+32) (w+64)
+    ownedByAuthority dest c program
   resetSplit c
   storeU16 (dataPtr c) 189 savings
   storeU16 (dataPtr c) 191 buyback
   pubkeyCopy (dataPtr c+193) (keyPtr dest)
   clearPadding c
+
+@[noinline] def validateSink (dest : AccountView) (mint escrow settle holding : Ptr) : SolanaM Unit := do
+  let k := keyPtr dest
+  check (!(← pubkeyEq k escrow))
+  check (!(← pubkeyEq k settle))
+  check (!(← pubkeyEq k holding))
+  cleanToken dest
+  same (dataPtr dest) mint
+
+@[noinline] def emptyEscrow (acc authority mint : AccountView) : SolanaM Unit := do
+  tokenAccount acc
+  same (dataPtr acc) (keyPtr mint)
+  same (dataPtr acc+32) (keyPtr authority)
+  check ((← readDataU64 acc 64) == 0)
+
+/-- Return the bump of the escrow that owns the two initially empty accounts. -/
+@[noinline] def bookEscrow (c escrow : AccountView) (program : Ptr) : SolanaM UInt8 := do
+  let w ← stackAlloc 88
+  -- twap_book_escrow
+  storeU64 w 32 0x6f6f625f70617774
+  storeU64 w 40 0x776f726373655f6b
+  seed w 0 (w+32) 16
+  seed w 16 (keyPtr c) 32
+  SolanaM.require ((← tryFindProgramAddress w 2 program (w+48) (w+80)) == 0) Err.invalidSeeds
+  SolanaM.require (← pubkeyEq (w+48) (keyPtr escrow)) Err.invalidSeeds
+  loadU8 w 80
+
+@[noinline] def createBook (vault c b sys : AccountView) (program : Ptr) : SolanaM UInt8 := do
+  let w ← stackAlloc 120
+  -- twap_book
+  storeU64 w 64 0x6f6f625f70617774
+  storeU64 w 72 0x6b
+  seed w 0 (w+64) 9
+  seed w 16 (keyPtr c) 32
+  SolanaM.require ((← tryFindProgramAddress w 2 program (w+80) (w+112)) == 0) Err.invalidSeeds
+  SolanaM.require (← pubkeyEq (w+80) (keyPtr b)) Err.invalidSeeds
+  SolanaM.require ((← dataLen b) == 0) Err.accountAlreadyInitialized
+  AccountView.requireWritable b
+  seed w 32 (w+112) 1
+  seed w 48 w 3
+  InsurancePoolProgram.createPda vault b sys program (w+48) 5996
+  loadU8 w 112
+
+/-- Tag 5 creates a current 32-slot auction book. The two reserves are u128.
+    A send cutoff must cover the first round. Burn mode ignores that field. -/
+@[noinline] def initBook (input : Ptr) : SolanaM Unit := do
+  let n ← Input.numAccounts input
+  SolanaM.require (n >= 10) Err.notEnoughAccountKeys
+  let (vault,c,b,es,ce,su,hs,coinSlot,usdSlot,ix,program) ← Input.parse9 input
+  SolanaM.require (ix.len == 50 || ix.len == 58) Err.invalidInstructionData
+  let x := ix.ptr
+  let duration ← loadU64 x 33
+  let mode ← loadU8 x 41
+  SolanaM.require (((← loadU64 x 17) ||| (← loadU64 x 25)) != 0 &&
+    duration != 0 && duration <= 0x7fffffffffffffff && mode <= 1) Err.invalidInstructionData
+  let sysSlot ← nextCursor usdSlot
+  let sys ← accountAt input sysSlot 9
+  CPI.checkSystemProg sys
+  header vault c program
+  AccountView.requireNonDup b
+  let escrow ← accountAt input es 3
+  let coinEscrow ← accountAt input ce 4
+  let settlement ← accountAt input su 5
+  let holding ← accountAt input hs 6
+  let coin ← accountAt input coinSlot 7
+  let usd ← accountAt input usdSlot 8
+  same (dataPtr c+8) (keyPtr coin)
+  let escrowBump ← bookEscrow c escrow program
+  emptyEscrow coinEscrow escrow coin
+  emptyEscrow settlement escrow usd
+  tokenAccount holding
+  same (dataPtr holding) (keyPtr usd)
+  ownedByAuthority holding c program
+  let endSlot := (← getClockSlot) + duration
+  SolanaM.require (endSlot >= duration) Err.arithmeticOverflow
+  let cutoff ← if mode == 1 && ix.len == 58 then loadU64 x 50 else pure 0xffffffffffffffff
+  SolanaM.require (cutoff >= endSlot) Err.invalidInstructionData
+  let sink ← if mode == 1 then do
+      SolanaM.require (n >= 11) Err.notEnoughAccountKeys
+      let dest ← accountAt input (← nextCursor sysSlot) 10
+      validateSink dest (keyPtr coin) (keyPtr coinEscrow) (keyPtr settlement) (keyPtr holding)
+      pure (keyPtr dest)
+    else pure (keyPtr sys)
+  let bump ← createBook vault c b sys program
+  let p := dataPtr b
+  storeU64 p 0 0x314b4f4250415754
+  pubkeyCopy (p+8) (keyPtr c)
+  pubkeyCopy (p+40) (keyPtr coin)
+  pubkeyCopy (p+72) (keyPtr usd)
+  pubkeyCopy (p+104) (keyPtr coinEscrow)
+  pubkeyCopy (p+136) (keyPtr settlement)
+  -- The checked system program key supplies the all-zero burn destination.
+  pubkeyCopy (p+168) sink
+  storeU64 p 200 (← loadU64 x 1)
+  storeU64 p 208 (← loadU64 x 9)
+  storeU64 p 216 (← loadU64 x 17)
+  storeU64 p 224 (← loadU64 x 25)
+  storeU64 p 232 duration
+  storeU64 p 240 endSlot
+  storeU8 p 248 0
+  storeU8 p 249 mode
+  storeU8 p 250 bump
+  storeU8 p 251 escrowBump
+  pubkeyCopy (p+252) (keyPtr holding)
+  storeU64 p 284 (← loadU64 x 42)
+  storeU64 p 292 cutoff
 
 @[inline] def writableBook (vault c b : AccountView) (program : Ptr) : SolanaM Unit := do
   header vault c program
@@ -244,14 +357,9 @@ open Adapter (check seed same)
   if mode == 1 then
     SolanaM.require ((← Input.numAccounts input) >= 4) Err.notEnoughAccountKeys
     let dest ← accountAt input (← nextCursor b) 3
-    let k := keyPtr dest
-    check (!(← pubkeyEq k (p+104)))
-    check (!(← pubkeyEq k (p+136)))
-    check (!(← pubkeyEq k (p+252)))
-    cleanToken dest
-    same (dataPtr dest) (p+40)
+    validateSink dest (p+40) (p+104) (p+136) (p+252)
     let cutoff ← if ix.len == 10 then loadU64 ix.ptr 2 else pure 0xffffffffffffffff
-    pubkeyCopy (p+168) k
+    pubkeyCopy (p+168) (keyPtr dest)
     storeU64 p 292 cutoff
   else
     storeU64 p 168 0
@@ -473,6 +581,7 @@ def dispatch (input : Ptr) : SolanaM Unit := do
   SolanaM.require (data.len > 0) Err.invalidInstructionData
   let tag ← loadU8 data.ptr 0
   if tag == 0 then return ← initConfig input
+  if tag == 5 then return ← initBook input
   if tag == 10 then return ← setCoinSink input
   if tag == 14 then return ← setEconomics input
   if tag == 15 && n == 6 then return ← accept input

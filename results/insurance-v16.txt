@@ -1,7 +1,7 @@
 percolator_prog.so  1043672 bytes  sha256=8c1d180ec7a0a37edb07069615e33e26659998452c0cbc0f4f4e9b22351bc961
 subledger_program.so  224504 bytes  sha256=f1991ab4f1627af44c6d1600a76c7b68d86d477a440448afdb7ac04539cf9aee
-InsurancePool.so  42800 bytes  sha256=97d3c35a5bbfdb89c09bf7729068300bd62068765eeda1e2d22a6265399e7aec
-PASS  initialize Rust insurance pool (20621 CU)
+InsurancePool.so  42800 bytes  sha256=2777710d9b606e73444032fd7fc7c3247db4a2205233f0c7140f866468b695cb
+PASS  initialize Rust insurance pool (23621 CU)
 PASS  grant pool custody (15695 CU)
 PASS  setup: 6 matching Lean and Rust records, refused 4, pool in custody
 PASS  single: 5 matching Lean and Rust records, refused 2, owners whole, zero outstanding
