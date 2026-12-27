@@ -2,15 +2,15 @@ Signed local LiteSVM. Lean decides claims and expiry. Escrow uses a temporary si
 Voluntary LP and stake from separate recipients. No DAO-controlled LP or insurance funds.
 Synthetic USDC, Squads configuration, active proposal and conditional vault fixtures.
 PASS  fixed supply, claims [1, 2], burned 150000000000, remaining supply 850000000000, escrow 0 (raw units)
-PASS  new empty DAO + Squads multisig, signed by creator and payer, 119880 CU
+PASS  new empty DAO + Squads multisig, signed by creator and payer, 121362 CU
 PASS  expected refusal provide_liquidity insufficient funds
 PASS  recipient 3 had no COIN. Deposit rolled back, spot empty, mock USDC retained.
 PASS  same fixed mint, 850,000 COIN accounted for, no further issuance
 PASS  fixed supply, claims [1, 2, 3], burned 0, remaining supply 1000000000000, escrow 0 (raw units)
-PASS  new empty DAO + Squads multisig, signed by creator and payer, 154179 CU
-PASS  provide_liquidity 55976 CU
-PASS  initialize_proposal 31333 CU
-PASS  stake_to_proposal 41833 CU
+PASS  new empty DAO + Squads multisig, signed by creator and payer, 124170 CU
+PASS  provide_liquidity 49976 CU
+PASS  initialize_proposal 29833 CU
+PASS  stake_to_proposal 43333 CU
 PASS  launch_proposal 149613 CU
 PASS  launch with 1 LP(s), raw deposits (10000000000, 100000000000) (quote, base)
 PASS  conditional reserves 50000 COIN and 5000 USDC, extra base units left in spot: 0

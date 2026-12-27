@@ -29,7 +29,7 @@ if __name__=='__main__':
         verify('proofs',['lean','-DwarningAsError=true','Proofs.lean'])
         verify('replay',['lean','-DwarningAsError=true','--run','Run.lean'])
         verify('first-deposit',['lean','-DwarningAsError=true','--run','GenesisDemo.lean'])
-        for suite in ('DistributionTests', 'ElectionTests'):
+        for suite in ('DistributionTests', 'ElectionTests', 'StrategyTests'):
             verify(suite,['lean','-DwarningAsError=true',suite+'.lean'])
         verify('genesis-election',['lean','-DwarningAsError=true','--run','GenesisElectionDemo.lean'])
         trace = ROOT/'build'/'genesis-trace.json'
@@ -43,5 +43,7 @@ if __name__=='__main__':
         verify(name,[sys.executable,'-Bs','scripts/'+file+'.py',*params])
     if args.with_lean:
         verify('genesis-handoff',[sys.executable,'-Bs','scripts/genesis_handoff.py',str(trace)])
+        verify('escrow-and-dao',[sys.executable,'-Bs','scripts/escrow_dao.py',str(trace)])
+        verify('escrow-tie',[sys.executable,'-Bs','scripts/escrow_tie.py',str(trace)])
     if args.with_percolator:
         verify('signed-percolator',[sys.executable,'-Bs','scripts/bridge.py','--through','percolator'])

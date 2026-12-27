@@ -1,15 +1,15 @@
 Signed offline transactions with signature verification enabled. No RPC.
 Running FAIL through percolator
 PASS  SPL Token InitializeMint2 (201 CU)
-PASS  Percolator Init (3617 CU)
-PASS  Percolator AddFirst 300 bps (6053 CU)
-PASS  Percolator AddFirst 6700 bps (6052 CU)
+PASS  Percolator Init (2117 CU)
+PASS  Percolator AddFirst 300 bps (9053 CU)
+PASS  Percolator AddFirst 6700 bps (7552 CU)
 PASS  Squads creates vault transaction (32988 CU)
 PASS  Squads creates active proposal (12954 CU)
-PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 49826 CU
 PASS  initialize_proposal (29683 CU)
-PASS  stake_to_proposal (47683 CU)
-PASS  stake_to_proposal (44231 CU)
+PASS  stake_to_proposal (46183 CU)
+PASS  stake_to_proposal (42731 CU)
 PASS  launch rejected stake, quote or base short by one raw unit
 PASS  launch_proposal (61515 CU)
 PASS  50% of each spot reserve backs both conditional outcomes
@@ -17,18 +17,18 @@ PASS  trader collateral split, 8 signed conditional swaps, 152147-301661 CU per 
 PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
 PASS  Futarchy FAIL: observed TWAP 1021139918845 vs 1057312494752 + 300 bps, Squads status 1, 201993 CU
 PASS  Squads refusal (17588 CU)
-PASS  op 12 refuses unpublished proposal (8000 CU)
+PASS  op 12 refuses unpublished proposal (6500 CU)
 Running PASS through percolator
 PASS  SPL Token InitializeMint2 (201 CU)
-PASS  Percolator Init (2117 CU)
+PASS  Percolator Init (5117 CU)
 PASS  Percolator AddFirst 300 bps (6053 CU)
-PASS  Percolator AddFirst 6700 bps (9052 CU)
+PASS  Percolator AddFirst 6700 bps (6052 CU)
 PASS  Squads creates vault transaction (33048 CU)
 PASS  Squads creates active proposal (13014 CU)
-PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 51326 CU
 PASS  initialize_proposal (29683 CU)
-PASS  stake_to_proposal (44683 CU)
-PASS  stake_to_proposal (41231 CU)
+PASS  stake_to_proposal (46183 CU)
+PASS  stake_to_proposal (42731 CU)
 PASS  launch rejected stake, quote or base short by one raw unit
 PASS  launch_proposal (61515 CU)
 PASS  50% of each spot reserve backs both conditional outcomes
@@ -44,7 +44,7 @@ PASS  proposal #7 scheduled, reserve 7200 bps, close slot 12400
 PASS  op 12 refuses replay (4083 CU)
 PASS  Percolator OpenPool epoch 21 (6165 CU)
 PASS  epoch 21 active weight 300 bps, cap 300
-PASS  Percolator OpenPool epoch 22 (7670 CU)
+PASS  Percolator OpenPool epoch 22 (6170 CU)
 PASS  epoch 22 active weight 500 bps, cap 500
 PASS  op 7 refuses early marker close (327 CU)
 PASS  op 7 closes at deadline (441 CU)

@@ -8,6 +8,8 @@ Running DistributionTests
 PASS DistributionTests
 Running ElectionTests
 PASS ElectionTests
+Running StrategyTests
+PASS StrategyTests
 Running genesis-election
 PASS genesis-election
 Running distribution-spl
@@ -28,5 +30,9 @@ Running signed-markets
 PASS signed-markets
 Running genesis-handoff
 PASS genesis-handoff
+Running escrow-and-dao
+PASS escrow-and-dao
+Running escrow-tie
+PASS escrow-tie
 Running signed-percolator
 PASS signed-percolator

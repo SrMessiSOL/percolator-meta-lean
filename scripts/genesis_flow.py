@@ -14,15 +14,19 @@ from bridge import (Keypair,Account,Instruction,Pubkey,Transaction,FailedTransac
 
 U=10**6
 
-def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blocked=False):
+def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blocked=False,
+         active_proposal=None, funded_position=None, prepare_vaults=None):
     """Use synthetic mint funding by default, or real recipient balances in an existing bank."""
     linked=context is not None
     if linked:
-        check(not staged and lp_signer is not None and staker_signer is not None,
+        check(not staged and (lp_signer is not None) != (funded_position is not None)
+              and staker_signer is not None,
               'linked mode needs one LP and one staker')
     else:
-        check(not expect_blocked and lp_signer is None and staker_signer is None,
+        check(not expect_blocked and lp_signer is None and staker_signer is None
+              and active_proposal is None and funded_position is None,
               'recipient signers require a Genesis context')
+    check(not expect_blocked or funded_position is None, 'cannot block existing deposit')
     vm,payer,fut,sq,dao,ms,base,quote,ba,qa=context if linked else initialize()
     pk=payer.pubkey()
     event=addr(fut,b'__event_authority')
@@ -82,22 +86,27 @@ def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blo
         return pos
 
     initial=3000 if staged else 10000
-    positions=[deposit(10*initial*U,initial*U)]
+    positions=[funded_position if funded_position is not None else deposit(10*initial*U,initial*U)]
     if expect_blocked:
         check(vm.get_account(dao).data[8]==0 and vm.get_account(dao).data[109:157]==bytes(48),
               'failed funding changed spot reserves or LP units')
         check(balance(ba)==balance(qa)==0,'failed funding changed DAO token accounts')
         return None
-    # A synthetic, active Squads proposal to isolate the actual DAO / LP logic.
-    squad,sb=Pubkey.find_program_address([b'multisig',bytes(ms),b'transaction',pack('<Q',1),b'proposal'],sq)
-    s=disc('account:Proposal')+bytes(ms)+pack('<QBqB',1,1,2300,sb)+bytes(204)
-    vm.set_account(squad,Account(9_000_000,s,sq))
+    squad=active_proposal
+    if squad is None:
+        # A synthetic active proposal for standalone tests of the DAO / LP logic.
+        squad,sb=Pubkey.find_program_address([b'multisig',bytes(ms),b'transaction',pack('<Q',1),b'proposal'],sq)
+        s=disc('account:Proposal')+bytes(ms)+pack('<QBqB',1,1,2300,sb)+bytes(204)
+        vm.set_account(squad,Account(9_000_000,s,sq))
+    else:
+        s=vm.get_account(squad)
+        check(s.owner==sq and s.data[:40]==disc('account:Proposal')+bytes(ms) and s.data[48]==1,
+              'expected active Squads proposal for this DAO')
     prop=addr(fut,b'proposal',squad)
     qid=bytes([42])*32
     question=addr(VAULT,b'question',qid,prop,b'\2')
     def put(key,owner,data):
         vm.set_account(key,Account(9_000_000,data,owner))
-    put(question,VAULT,disc('account:Question')+qid+bytes(prop)+pack('<4I',2,0,0,0))
 
     def side(mint):
         cv,cb=Pubkey.find_program_address([b'conditional_vault',bytes(question),bytes(mint)],VAULT)
@@ -108,8 +117,12 @@ def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blo
             +pack('<I',2)+bytes(fail)+bytes(win)+pack('<BBQ',cb,6,1))
         return cv,win,fail
 
-    bv,pbm,fb=side(base)
-    qv,pq,fq=side(quote)
+    if prepare_vaults is None:
+        put(question,VAULT,disc('account:Question')+qid+bytes(prop)+pack('<4I',2,0,0,0))
+        bv,pbm,fb=side(base)
+        qv,pq,fq=side(quote)
+    else:
+        (bv,pbm,fb),(qv,pq,fq)=prepare_vaults(vm,payer,prop,qid,question,base,quote)
     call('initialize_proposal',[a(prop,'w'),a(squad),a(dao,'w'),a(question),a(qv),a(bv),a(pk,'s'),a(pk,'sw'),a(SYS)])
     staker=staker_signer if linked else Keypair()
     who=staker.pubkey()

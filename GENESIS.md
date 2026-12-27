@@ -1,5 +1,7 @@
 # Genesis and COIN distribution
 
+This page documents the pure election specification and the original isolated SPL replay. [GenesisEscrow](ESCROW.md) implements the separate compiled path. It uses a PDA for custody and a refundable quote pool in place of insurance exposure. See the [signed run](results/escrow-and-dao.txt) for the complete path to DAO-owned liquidity.
+
 How does a new DAO decide who receives COIN before it has a liquid market?
 In this model the insurance pool's participants choose a complete allocation
 by backing a proposal with nominal principal. A separate process funds spot
@@ -54,8 +56,8 @@ python -m pip install solders==0.29.0
 python -Bs scripts/distribution_spl.py build/genesis-trace.json
 ```
 
-The first command builds the model, checks 105 new election and distribution
-cases, reports theorem dependencies and generates a [trace](results/genesis-trace.json).
+The first command builds the model, checks 105 election and distribution
+cases and 67 strategy cases, reports theorem dependencies and generates a [trace](results/genesis-trace.json).
 The [demo](GenesisElectionDemo.lean) has three depositors, two proposals and
 a winning vote of 65,000 to 35,000. It separates the depositors from the
 recipients. The winning plan assigns 600,000, 250,000 and 150,000 COIN to
@@ -72,9 +74,9 @@ mints the entire supply to escrow, revokes mint authority, checks that a further
 issuance fails, and verifies balances after every signed transfer and burn.
 The [SPL replay](results/distribution-spl.txt) intentionally checks the exact
 fixture. Eligibility, signer matching and time are modeled in Lean. An
-ephemeral key signs for escrow inside LiteSVM. A live implementation still
-needs a program-derived escrow authority, verified accounts, clock, signer
-checks, persistent claim tracking and atomic token CPIs.
+ephemeral key signs for escrow in this isolated replay only. The compiled
+path exercises a config-bound PDA, account and clock checks, persistent
+claims and token CPIs on the actual sBPF program in LiteSVM.
 
 ## What pays for liquidity?
 

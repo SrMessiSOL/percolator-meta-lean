@@ -2,10 +2,18 @@
 
 Experimental governance for Percolator on Solana. This independent project has two paths.
 
-- **New DAO.** Participants back a proposal allocating exactly 100% of a fixed COIN supply. [Genesis](GENESIS.md) covers the election, claims, expiry and a separate liquidity check. Lean models the rules. Signed LiteSVM tests replay the SPL Token transfers and burns.
+- **New DAO.** A [compiled Genesis program](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens two MetaDAO decision markets in LiteSVM.
 - **Existing DAO.** MetaDAO decision markets authorize one change to Percolator incentives. [Integration tests](INTEGRATION.md) cover the compiled adapter, Squads and the Percolator incentive module.
 
-Version 0.4 is local research. No live DAO, wallet or deployment is configured. Genesis is an executable Lean model. The included on-chain adapter implements the existing-DAO action only.
+**Version 0.5 is a local prototype.** It has two separate compiled programs. The Genesis voting pool uses refundable SPL deposits. Integration with the loss-bearing Percolator insurance subledger remains open. All test tokens and signers are disposable. Nothing has been deployed to Solana.
+
+## Genesis and DAO-owned liquidity
+
+The [signed test](results/escrow-and-dao.txt) starts with a one-million-COIN fixed supply. Two competing plans receive 65,000 and 35,000 votes. The winning recipients can claim their exact amounts once. In a separate [tie case](results/escrow-tie.txt), both voters recover their deposits and the COIN stays locked.
+
+A volunteer pairs 100,000 claimed COIN with 10,000 mock USDC. After eight swaps and the first approval, the provider voluntarily contributes both assets and Squads deposits them under DAO control. The second market runs on this DAO-owned position. Eight more swaps lead to the second vote, allowing Squads to redeem into its treasury. The provider's contribution includes an extra 5,499.867781 COIN to restore the desired deposit after trading.
+
+Read [the election rules](GENESIS.md), [program instructions and test assumptions](ESCROW.md) and [the off-chain liquidity choices](DecisionGov/Strategy.lean). The preexisting DAO adapter remains independent of this new-DAO experiment.
 
 ## Existing DAO adapter
 
@@ -21,11 +29,11 @@ Use Lean 4.36.0, Node 22 or later and Git. From this directory run
 node scripts/test.mjs
 ```
 
-The runner fetches the pinned lean-svm sources into `.lake/packages/lean-svm` on first use. For an offline run, pass a local, clean checkout of that commit as the first argument. The test builds the seven imported LeanSVM modules and local modules under `build/test`, checks proofs and guards, and runs the adapter on mock CPI account buffers. No package installation or RPC is required with a checkout and the included fixture. A Lake project is provided for development.
+The runner fetches the pinned lean-svm sources into `.lake/packages/lean-svm` on first use. For an offline run, pass a local, clean checkout of that commit as the first argument. The test builds the eight imported LeanSVM modules and local modules under `build/test`, checks proofs and guards, and runs the adapter on mock CPI account buffers. No package installation or RPC is required with a checkout and the included fixture. A Lake project is provided for development.
 
 ### Compiled adapter
 
-The included `build/DecisionGov.so` is an experimental, non-certified LeanSVM build. After `node scripts/test.mjs`, run `node scripts/compile.mjs` with the same checkout argument if applicable. This builds the compiler modules and runs the standard `compileEntrypoint` with its normal validation gates. The compiler module cache is local to `build/test`. Use a fresh unpacked copy for a clean build. The Genesis model is deliberately absent from the on-chain entrypoint.
+The included `build/DecisionGov.so` is an experimental, non-certified LeanSVM build. After `node scripts/test.mjs`, run `node scripts/compile.mjs` with the same checkout argument if applicable. This builds the compiler modules and runs the standard `compileEntrypoint` with its normal validation gates. The compiler module cache is local to `build/test`. Use a fresh unpacked copy for a clean build. Genesis has its own entrypoint. Use `node scripts/compile.mjs --escrow` for its binary.
 
 With Python 3.13 and `solders==0.29.0` in an isolated environment, run `python -B scripts/replay_sbf.py` for the direct adapter test. That test alone disables signature verification in its local VM to supply synthetic signer flags. The separate signed integration in `scripts/bridge.py` enables signature verification and uses Squads to generate the vault and ephemeral signer privileges.
 
@@ -35,7 +43,7 @@ The measured build is 7,144 bytes, with 851 instructions and a 176-byte maximum 
 
 - Run `node scripts/check-layout.mjs /path/to/percolator-lean` with the pinned commit present in Git. This compares the 12 fields, offsets, sizes and consumer reads with the original source.
 - With `@solana/web3.js@1.98.4` available to Node, run `node scripts/fixture.cjs`. The exported `buildWeightAction` constructs the inner instruction and public addresses. The self-test compiles a v0 message and verifies the saved byte vectors. The surrounding Borsh fixtures are synthetic. The helper never signs or sends a transaction.
-- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to list the axioms of the 34 reported theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
+- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to list the axioms of the 44 reported theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
 
 The validated example uses proposal 7 and Squads transaction 42. Publication at slot 12,000 emits a 500 bps weight for the configured target. In the consumer model, epoch 21 retains 300 bps and epoch 22 uses 500 bps. The example reserves 7,200 bps in total. These are test inputs only.
 

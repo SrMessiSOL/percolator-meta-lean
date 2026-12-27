@@ -4,6 +4,7 @@ import DecisionGov.Schedule
 import DecisionGov.Genesis
 import DecisionGov.TopUp
 import DecisionGov.Election
+import DecisionGov.Strategy
 
 #print axioms DecisionGov.authorized_fields
 #print axioms DecisionGov.rejected_cannot_publish
@@ -39,3 +40,13 @@ import DecisionGov.Election
 #print axioms DecisionGov.Election.no_reseal
 #print axioms DecisionGov.Election.unique_majority
 #print axioms DecisionGov.Election.closed_accounting
+#print axioms DecisionGov.Strategy.registration_preserves
+#print axioms DecisionGov.Strategy.trigger_is_winner
+#print axioms DecisionGov.Strategy.credit_sources
+#print axioms DecisionGov.Strategy.fund_terms
+#print axioms DecisionGov.Strategy.fund_conserves
+#print axioms DecisionGov.Strategy.preflight_thresholds
+#print axioms DecisionGov.Strategy.step_preserves
+#print axioms DecisionGov.Strategy.history_preserves
+#print axioms DecisionGov.Strategy.no_receipt_replay
+#print axioms DecisionGov.Strategy.no_second_position

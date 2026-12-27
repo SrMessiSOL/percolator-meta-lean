@@ -4,7 +4,9 @@ import path from 'node:path'
 import { spawn, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 const project = fileURLToPath(new URL('../',import.meta.url))
-const root = path.resolve(process.argv[2] || path.resolve(project,'.lake/packages/lean-svm'))
+const args = process.argv.slice(2)
+const escrow = args.includes('--escrow')
+const root = path.resolve(args.find(a => a !== '--escrow') || path.resolve(project,'.lake/packages/lean-svm'))
 const build = path.resolve(project,'build/test')
 const pin = 'f2dc7945dbd2af8a30c18a4a1fa6e33911d49995'
 const git = args => execFileSync('git',['-c','safe.directory='+root.replaceAll('\\','/'),...args],
@@ -23,7 +25,7 @@ function visit(name) {
   deps.forEach(visit)
 }
 visit('LeanSVM.Compiler.Driver')
-const output = path.resolve(project,'build/DecisionGov.so')
+const output = path.resolve(project, escrow ? 'build/GenesisEscrow.so' : 'build/DecisionGov.so')
 const launch=(args,cwd)=>new Promise((resolve,reject)=>{
   const sub=spawn('lean',args,{cwd,stdio:'inherit',env:{...process.env, LEAN_PATH:build, LEAN_NUM_THREADS:'2'}})
   sub.on('error',reject)
@@ -49,8 +51,7 @@ while(done<list.length) {
   if(!running.size)throw Error('Unresolved imports')
   await Promise.race(running)
 }
-if(fs.existsSync(output))fs.unlinkSync(output)
-await launch(['--run','scripts/emit.lean'],project)
+await launch(['--run',escrow ? 'scripts/emit-escrow.lean' : 'scripts/emit.lean'],project)
 const elf=fs.readFileSync(output)
 if(!elf.subarray(0,4).equals(Buffer.from([127,69,76,70])) || elf.readUInt32LE(48)!==3)
   throw Error('Expected ELF for sBPF v3')

@@ -28,19 +28,19 @@ if (git(['rev-parse','HEAD'],true).trim()!==pin || git(['status','--porcelain','
   throw Error('Expected clean, pinned lean-svm checkout')
 console.log('lean-svm '+pin)
 for(const d of ['LeanSVM','DecisionGov']) mkdirSync(resolve(build,d),{recursive:true})
-for (const m of ['Types','Sha256','Keccak256','Blake3','Ed25519','Runtime','Input']) {
+for (const m of ['Types','Sha256','Keccak256','Blake3','Ed25519','Runtime','Input','CPI']) {
   const n='LeanSVM/'+m
   run('lean',['-o',resolve(build,n+'.olean'),n+'.lean'],svm)
   console.log('OK  '+n)
 }
-for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Adapter','Fixture','Replay','']) {
+for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Strategy','Escrow','Adapter','Fixture','Replay','']) {
   const n=m ? 'DecisionGov/'+m : 'DecisionGov'
   run('lean',['-DwarningAsError=true','-o',resolve(build,n+'.olean'),n+'.lean'])
   console.log('OK  '+n)
 }
 run('lean',['-DwarningAsError=true','--run','Run.lean'])
 run('lean',['-DwarningAsError=true','--run','GenesisDemo.lean'])
-for(const suite of ['DistributionTests.lean','ElectionTests.lean']) {
+for(const suite of ['DistributionTests.lean','ElectionTests.lean','StrategyTests.lean']) {
   run('lean',['-DwarningAsError=true',suite])
   console.log('OK  '+suite)
 }
