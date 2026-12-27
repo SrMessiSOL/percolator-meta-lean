@@ -15,7 +15,7 @@ The [Rust inventory](PORTING.md) counts functions. This page counts the eight or
 
 - [Subledger](results/subledger-sbf.txt) covers 225 principal assertions and 40 lock cases. A 96-byte legacy position accepts the instruction and cannot retain a vote lock. The 104-byte and current formats store the bit. Signers in this fixture are test keypairs. The Genesis Vote program is not the caller in this test.
 - [TWAP](results/twap-sbf.txt) runs a signed eight-swap history in each of two separate MetaDAO v0.6.0 banks. Approval allows Squads to set the floor. A negative vote leaves the original floor unchanged. Another 53 proposals use an independent one-member test multisig. These test the four setters and replay protection, not a real DAO's voting or timelock policy.
-- [Controller](results/market-sbf.txt) uses [InitProbe](DecisionGov/InitProbeProgram.lean) in place of a v16 engine. The probe records the received keys and body in its own account. One case deliberately fails after writing so that the test can verify rollback. The probe is test-only. The Lean Core trading experiments use a separate program and account format.
+- [Controller CI](results/market-sbf.txt) uses [InitProbe](DecisionGov/InitProbeProgram.lean) to record the received keys and body. One case deliberately fails after writing so that the test can verify rollback. A [separate comparison](results/market-v16.txt) initializes a market using the Rust v16 engine. The Lean Core trading experiments use a separate program and account format.
 
 All three programs support a subset of the original wire format. The tests compare observable state and acceptance or rejection, without assuming exact Solana error numbers. Unsupported tags are rejected. Some account alias combinations are deliberately outside the implemented subset.
 
@@ -37,6 +37,25 @@ python -Bs scripts/market_sbf.py
 ```
 
 The Python harness checks outcomes and account bytes. Compute units can vary with temporary keys and PDA derivations. The workflow checks the generated ELF files against the committed binaries.
+
+## V16 market initialization
+
+[market_v16.py](scripts/market_v16.py) runs two LiteSVM banks with the same slot, market and collateral keys. Each bank creates a market account and initializes an SPL mint. One calls the Rust engine directly with a signing key. The other uses [Lean instruction bytes](scripts/MarketV16.lean) and the Lean controller, which signs the nested call with its PDA. Both reject a zero price, accept a price of 1,000 and refuse a second initialization. A refusal must leave the market unchanged.
+
+The test checks owner, rent balance, header, mint, group id and all 2,987 data bytes. It substitutes the PDA for the original signer at the six authority keys before comparing. The engine is the [Rust commit](https://github.com/aeyakovenko/percolator-prog/tree/da64be639168b496833dd4c701607a94fcb06b6c) pinned by [percolator-meta](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/Cargo.toml). This comparison covers one instruction and one asset. It does not run the Rust controller or trade on the resulting market.
+
+After the normal Lean build, run the following with cargo-build-sbf 3.1.14 and platform-tools v1.52 in a fresh build directory. The Rust engine stays outside the Lean package.
+
+```sh
+git init -q build/v16
+git -C build/v16 fetch --depth=1 --no-tags https://github.com/aeyakovenko/percolator-prog.git da64be639168b496833dd4c701607a94fcb06b6c
+git -C build/v16 checkout --detach FETCH_HEAD
+(cd build/v16 && cargo build-sbf -- --locked)
+export LEAN_PATH="$PWD/build/test"
+python -Bs scripts/market_v16.py --program build/v16/target/deploy/percolator_prog.so
+```
+
+[Local results](results/market-v16.txt) include the binary hashes for that run. CI runs the encoding check and the [Rust builder comparison](scripts/v16_reference.rs) without compiling the external engine. The latter uses the pinned functions with lightweight account metadata and instruction types. It compares program ids, ordered keys, signer and writable bits, and data before message compilation.
 
 ## Dispatch compatibility
 

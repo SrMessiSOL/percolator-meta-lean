@@ -53,6 +53,22 @@ def source_functions(repo):
 
 # A source-level match is not evidence of an executable on-chain replacement.
 # "Compared" is reserved for the functions executed by differential.py.
+V16_COMPARE = set("""
+    HlPostDiscountFees::base_perps HlPostDiscountFees::symmetric_post_discount
+    HlPostDiscountFees::symmetric_milli_bps HlPostDiscountFees::symmetric_bps_ceiling
+    HlPostDiscountFees::symmetric_bps_floor InitMarketConfig::default_permissionless
+    push_u16 push_u64 push_u128 encode_top_up_insurance encode_init_market
+    encode_top_up_backing_bucket encode_update_authority encode_update_asset_authority
+    encode_update_insurance_policy encode_update_backing_fee_policy encode_update_fee_redirect_policy
+    encode_update_trade_fee_policy encode_update_market_init_fee_policy encode_withdraw_backing_bucket
+    encode_withdraw_insurance encode_withdraw_insurance_domain encode_sync_backing_domain_ledger
+    encode_sync_insurance_ledger init_market_ix top_up_insurance_ix top_up_backing_bucket_ix
+    withdraw_insurance_ix withdraw_insurance_domain_ix update_authority_ix update_asset_authority_ix
+    update_insurance_policy_ix update_backing_fee_policy_ix update_fee_redirect_policy_ix
+    update_trade_fee_policy_ix update_market_init_fee_policy_ix default_hl_trade_fee_policy_ix
+    hl_post_discount_symmetric_trade_fee_policy_ix default_permissionless_market_init_fee_ix
+    default_market_0_fee_capture_ixs
+""".split())
 COMPARE = {
     "market-controller": {"admin_tag_allowed"},
     "subledger": {
@@ -72,13 +88,13 @@ COMPARE = {
     "distribution": {"entry_offset"},
     "setup": {"raw_supply"},
     "residual-distributor": {"points_to_amount", "trader_live_cap", "floor_log2"},
-    "twap": {"floor_log2", "log_time_weight", "mul_div_floor",
+    "twap": V16_COMPARE | {"floor_log2", "log_time_weight", "mul_div_floor",
              "apply_reversal", "compare_fraction", "compare_bid_quality"},
 }
 GAP = {
     "distribution": "Create and authenticate the original PDAs and run the Rust-layout SPL instructions.",
     "genesis-vote": "Connect ballot and proposal accounts to the original subledger and distribution CPIs.",
-    "market-controller": "InitMarket calls a local CPI probe. Other handlers model transfers, custody and retirement with external runtime facts. Run the complete v16 engine to validate the effects.",
+    "market-controller": "InitMarket calls both a test probe and the [v16 engine](../RUNTIME.md#v16-market-initialization). Other handlers model transfers, custody and retirement with external runtime facts.",
     "percolator-accounting": "Bind layout parameters to the pinned external engine and authenticate owners. The reader receives offsets, scale and account identity from the caller.",
     "residual-distributor": "Verify live and archived portfolio bindings against real engine layouts and implement account execution for registration, crystallization, freeze and claim.",
     "setup": "Run the Lean-generated initialization plan against a bank and compare instruction bytes.",
@@ -307,6 +323,8 @@ def generate(repo):
         if symbol in handlers:
             reference += (f" · [sBPF](../DecisionGov/{program.title()}Program.lean)"
                           f" · [test](../results/{program}-sbf.txt)")
+            if program == "market":
+                reference += " · [v16](../results/market-v16.txt)"
         rows[crate].append((level, f"| {loc} | {path.split('/', 1)[1]} L{line} | {level} | {reference} |"))
     if errors:
         raise ValueError("\n" + "\n".join(errors))
@@ -328,7 +346,8 @@ def generate(repo):
         "",
         "- **Compared** means the [differential runner](scripts/differential.py) executes the pinned Rust function and "
         "checks the Lean result on finite inputs. The [output](results/differential.txt) counts rows, not proofs. "
-        "The harness supplies type aliases, constants, a 32-byte key wrapper and a minimal error type. Checks compare success or rejection "
+        "The harness supplies type aliases, constants, a minimal error type and stand-ins for keys, account metadata and instructions. "
+        "The 40 v16 functions include helpers exercised through the builders. Checks compare success or rejection "
         "and returned values without distinguishing error codes. This does not establish equivalence for all inputs.",
         "- **Model** maps to a Lean calculation, codec, state transition or instruction plan. "
         "Runtime facts such as address derivation may come from the caller. These mappings still need cross-checks against Rust.",
@@ -358,7 +377,8 @@ def generate(repo):
         f"| **Total** | **{total}** | " + " | ".join(str(totals[k]) for k in LEVELS) + " |",
         "",
         "Rows with sBPF and test links have a compiled handler exercised in a signed local LiteSVM bank. "
-        "The market initialization test uses a recording callee, and the setter and lock tests use initialized "
+        "Market initialization uses a recording callee and a [separate Rust v16 comparison](RUNTIME.md#v16-market-initialization). "
+        "The setter and lock tests use initialized "
         "fixture accounts. These tests do not establish equivalence with the Rust programs.",
         "",
         "## Integration boundary",

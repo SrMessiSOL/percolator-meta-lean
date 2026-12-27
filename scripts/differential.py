@@ -6,7 +6,7 @@ from pathlib import Path
 from subprocess import check_output, run
 import sys
 
-from parity import PIN, ROOT, COMPARE, source_functions
+from parity import PIN, ROOT, COMPARE, V16_COMPARE, source_functions
 
 repo = Path(sys.argv[1]).resolve()
 wanted = {
@@ -22,7 +22,10 @@ wanted = {
     'twap/src/surplus.rs': ['apply_reversal', 'compare_fraction', 'compare_bid_quality'],
 }
 parts = {}
+v16_symbols = set()
 for path, start, end, name, testing in source_functions(repo):
+    if not testing and path == 'twap/src/percolator_v16.rs':
+        v16_symbols.add(name)
     if testing or name not in wanted.get(path, ()):
         continue
     lines = (repo/path).read_text(encoding='utf-8').splitlines()
@@ -31,7 +34,10 @@ for path, start, end, name, testing in source_functions(repo):
 
 if set(parts) != {(path, fn) for path, fs in wanted.items() for fn in fs}:
     raise ValueError("Rust reference function missing")
-if {(path.split('/')[0], fn) for path, fn in parts} != {(c, fn) for c, names in COMPARE.items() for fn in names}:
+if v16_symbols != V16_COMPARE:
+    raise ValueError("Unexpected v16 instruction builder inventory")
+compared = {(path.split('/')[0], fn) for path, fn in parts} | {('twap', fn) for fn in v16_symbols}
+if compared != {(c, fn) for c, names in COMPARE.items() for fn in names}:
     raise ValueError("Reference list disagrees with the inventory")
 
 # Compile the selected function bodies in isolation with the pinned integer
@@ -156,14 +162,26 @@ out = ROOT/'build'/'differential'
 out.mkdir(exist_ok=True, parents=True)
 rs = out/'reference.rs'
 rs.write_text(source, encoding='utf-8')
-binary = out/('reference.exe' if os.name=='nt' else 'reference')
-run(['rustc','--edition=2021','-C','overflow-checks=yes',str(rs),'-o',str(binary)],check=True)
-rust = check_output([str(binary)],text=True).splitlines()
-report = run(['lean','-DwarningAsError=true','--run','scripts/Differential.lean'],cwd=ROOT,
-             env={**os.environ,'LEAN_PATH':str(ROOT/'build/test')},text=True,capture_output=True)
-if report.returncode:
-    raise SystemExit((report.stdout+report.stderr)[-2400:])
-lean = report.stdout.splitlines()
-if not rust or rust != lean:
-    raise SystemExit('\n'.join(list(unified_diff(rust,lean,'rust','lean'))[:24]))
-print(f"PASS  {len(parts)} Rust functions from {PIN}, {len(rust)} matching output rows")
+
+
+def compare(reference, lean_script):
+    binary = out/(reference.stem + ('.exe' if os.name == 'nt' else ''))
+    run(['rustc', '--edition=2021', '-C', 'overflow-checks=yes', str(reference), '-o', str(binary)],
+        env={**os.environ, 'TWAP_SRC': str(repo/'twap/src')}, check=True)
+    rust = check_output([str(binary)], text=True).splitlines()
+    report = run(['lean', '-DwarningAsError=true', '--run', 'scripts/'+lean_script], cwd=ROOT,
+                 env={**os.environ, 'LEAN_PATH': str(ROOT/'build/test')}, text=True, capture_output=True)
+    if report.returncode:
+        raise SystemExit((report.stdout+report.stderr)[-2400:])
+    lean = report.stdout.splitlines()
+    if not rust or rust != lean:
+        raise SystemExit('\n'.join(list(unified_diff(rust, lean, reference.name, lean_script))[:24]))
+    return len(rust)
+
+
+rows = compare(rs, 'Differential.lean')
+v16_rows = compare(ROOT/'scripts/v16_reference.rs', 'V16Differential.lean')
+if v16_rows != 9 * 31:
+    raise SystemExit('Unexpected v16 output count')
+print(f"PASS  {len(v16_symbols)} v16 functions in {v16_rows} rows including keys, flags and instruction bytes")
+print(f"PASS  {len(compared)} Rust functions from {PIN}, {rows + v16_rows} matching output rows")

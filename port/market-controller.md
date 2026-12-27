@@ -2,7 +2,7 @@
 
 [Inventory and definitions](../PORTING.md)
 
-InitMarket calls a local CPI probe. Other handlers model transfers, custody and retirement with external runtime facts. Run the complete v16 engine to validate the effects.
+InitMarket calls both a test probe and the [v16 engine](../RUNTIME.md#v16-market-initialization). Other handlers model transfers, custody and retirement with external runtime facts.
 
 | Rust symbol | File | Evidence | Lean counterpart |
 |---|---|---|---|
@@ -41,7 +41,7 @@ InitMarket calls a local CPI probe. Other handlers model transfers, custody and 
 | [`process_return_resolved_asset0_backing`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L1869-L2024) | src/lib.rs L1869 | Part | [`DecisionGov.ControllerWire.processReturnResolvedAsset0Backing`](../DecisionGov/ControllerWire.lean#L399) |
 | [`process_close_resolved_portfolio`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L2041-L2178) | src/lib.rs L2041 | Part | [`DecisionGov.ControllerWire.processCloseResolvedPortfolio`](../DecisionGov/ControllerWire.lean#L404) |
 | [`process_close_market_and_reclaim`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L2197-L2365) | src/lib.rs L2197 | Part | [`DecisionGov.ControllerWire.processCloseMarketAndReclaim`](../DecisionGov/ControllerWire.lean#L427) |
-| [`process_init_market`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L2374-L2438) | src/lib.rs L2374 | Part | [`DecisionGov.ControllerWire.processInitMarket`](../DecisionGov/ControllerWire.lean#L217) · [sBPF](../DecisionGov/MarketProgram.lean) · [test](../results/market-sbf.txt) |
+| [`process_init_market`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L2374-L2438) | src/lib.rs L2374 | Part | [`DecisionGov.ControllerWire.processInitMarket`](../DecisionGov/ControllerWire.lean#L217) · [sBPF](../DecisionGov/MarketProgram.lean) · [test](../results/market-sbf.txt) · [v16](../results/market-v16.txt) |
 | [`process_grant_genesis_pool`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L2443-L2537) | src/lib.rs L2443 | Part | [`DecisionGov.ControllerWire.processGrantGenesisPool`](../DecisionGov/ControllerWire.lean#L224) |
 | [`process_accept_market_authority`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L2556-L2713) | src/lib.rs L2556 | Part | [`DecisionGov.ControllerWire.processAcceptMarketAuthority`](../DecisionGov/ControllerWire.lean#L235) |
 | [`process_donate_insurance`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L2723-L2835) | src/lib.rs L2723 | Part | [`DecisionGov.ControllerWire.processDonateInsurance`](../DecisionGov/ControllerWire.lean#L257) |

@@ -1,0 +1,12 @@
+PASS  Lean InitMarket encodes both 219-byte payloads
+percolator_prog.so  1043672 bytes  sha256=8c1d180ec7a0a37edb07069615e33e26659998452c0cbc0f4f4e9b22351bc961
+PASS  initialize collateral mint (201 CU)
+PASS  direct reject zero price (1505 CU)
+PASS  direct initialize one-asset v16 market (13547 CU)
+PASS  direct reject second initialization (1853 CU)
+Market.so  4128 bytes  sha256=d4d1c82c880212e5c14e76c9b257009a1d0957b9861e1118ce39afc5d475cdd0
+PASS  initialize collateral mint (201 CU)
+PASS  Lean CPI reject zero price (10377 CU)
+PASS  Lean CPI initialize one-asset v16 market (22429 CU)
+PASS  Lean CPI reject second initialization (10725 CU)
+PASS  2987 market bytes match after substituting the six authority keys

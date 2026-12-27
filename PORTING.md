@@ -5,7 +5,7 @@ The 431 functions outside tests include private helpers, methods, nested functio
 
 Each crate links to a row for every function with its original source and a Lean counterpart where available. Rows measure different kinds of evidence. Adding them together would overstate functional parity.
 
-- **Compared** means the [differential runner](scripts/differential.py) executes the pinned Rust function and checks the Lean result on finite inputs. The [output](results/differential.txt) counts rows, not proofs. The harness supplies type aliases, constants, a 32-byte key wrapper and a minimal error type. Checks compare success or rejection and returned values without distinguishing error codes. This does not establish equivalence for all inputs.
+- **Compared** means the [differential runner](scripts/differential.py) executes the pinned Rust function and checks the Lean result on finite inputs. The [output](results/differential.txt) counts rows, not proofs. The harness supplies type aliases, constants, a minimal error type and stand-ins for keys, account metadata and instructions. The 40 v16 functions include helpers exercised through the builders. Checks compare success or rejection and returned values without distinguishing error codes. This does not establish equivalence for all inputs.
 - **Model** maps to a Lean calculation, codec, state transition or instruction plan. Runtime facts such as address derivation may come from the caller. These mappings still need cross-checks against Rust.
 - **Part** covers a subset of the function. See the crate notes for missing account checks, side effects or runtime integration.
 - **Alternate** uses a different account format or lifecycle for a related operation.
@@ -21,11 +21,11 @@ Each crate links to a row for every function with its original source and a Lean
 | [setup](port/setup.md) | 4 | 1 | 3 | 0 | 0 | 0 |
 | [sim](port/sim.md) | 0 | 0 | 0 | 0 | 0 | 0 |
 | [subledger](port/subledger.md) | 68 | 22 | 17 | 29 | 0 | 0 |
-| [twap](port/twap.md) | 118 | 6 | 105 | 7 | 0 | 0 |
+| [twap](port/twap.md) | 118 | 46 | 65 | 7 | 0 | 0 |
 | [twap-program](port/twap-program.md) | 62 | 11 | 16 | 35 | 0 | 0 |
-| **Total** | **431** | 47 | 226 | 158 | 0 | 0 |
+| **Total** | **431** | 87 | 186 | 158 | 0 | 0 |
 
-Rows with sBPF and test links have a compiled handler exercised in a signed local LiteSVM bank. The market initialization test uses a recording callee, and the setter and lock tests use initialized fixture accounts. These tests do not establish equivalence with the Rust programs.
+Rows with sBPF and test links have a compiled handler exercised in a signed local LiteSVM bank. Market initialization uses a recording callee and a [separate Rust v16 comparison](RUNTIME.md#v16-market-initialization). The setter and lock tests use initialized fixture accounts. These tests do not establish equivalence with the Rust programs.
 
 ## Integration boundary
 

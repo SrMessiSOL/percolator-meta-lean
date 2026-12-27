@@ -7,7 +7,7 @@
 
 Insured Genesis uses Percolator's full Core program. A ballot records nominal deposits into the [insurance pool](INSURANCE.md). A withdrawal pays the value of the receipt, which can fall to zero. All tokens and signers are disposable. No programs were deployed and no transaction was sent to a public network.
 
-The [function inventory](PORTING.md) covers all 431 Rust functions outside tests. Of these, 47 have been run directly against Lean on finite test inputs. The remaining links lead to models or partial implementations. Matching a function to a model does not establish program equivalence.
+The [function inventory](PORTING.md) covers all 431 Rust functions outside tests. Of these, 87 have been run against Lean on finite test inputs. The [4,300 matching rows](results/differential.txt) include all 40 functions in the v16 instruction builder file. The other 186 models and 158 partial implementations still need direct comparisons.
 
 ### Original program instructions
 
@@ -17,7 +17,7 @@ Three new Lean programs implement selected instructions from the Rust repository
 |---|---|---|
 | [Subledger](DecisionGov/SubledgerProgram.lean) | Vote lock and unlock, principal present or cleared | Legacy 96-byte positions cannot retain a lock. |
 | [TWAP](DecisionGov/TwapProgram.lean) | Set auction share, principal floor, bid reserve or bid fee through Squads | The first two decision-market tests use a separate bank for each outcome. |
-| [Market Controller](DecisionGov/MarketProgram.lean) | Forward InitMarket with controller and market signatures | The test callee records its inputs and can reject. A v16 market is not created. |
+| [Market Controller](DecisionGov/MarketProgram.lean) | Initialize a one-asset market through a signed CPI to the original Rust v16 program | The [local replay](RUNTIME.md#v16-market-initialization) compares all 2,987 account bytes after substituting the six authority keys. CI uses the recording callee and checks the encoding. |
 
 The [governance test](INTEGRATION.md) also supports the `dispatch` ABI in Percolator Lean at `f13fe87`. It builds the decision producer and the original Incentives consumer in a separate directory. The original four-program profile remains available for regression tests.
 

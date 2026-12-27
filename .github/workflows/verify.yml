@@ -57,6 +57,7 @@ jobs:
           git -C build/original checkout --quiet --detach FETCH_HEAD
           python -Bs scripts/parity.py build/original --check
           python -Bs scripts/differential.py build/original
+          LEAN_PATH="$PWD/build/test" python -Bs scripts/market_v16.py --encoding-only
           git init -q build/upstream
           git -C build/upstream fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git 8504f03c9fceba94c1f2bf6dcb0d2b74b3236329
           git -C build/upstream checkout --quiet --detach FETCH_HEAD
