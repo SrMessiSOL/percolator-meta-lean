@@ -76,7 +76,11 @@ def replay(f, sub, twap, policy):
     def execute(label, ix, *signers, reject=False, calls=(), proposal=None):
         watched = f.keys + ([proposal] if proposal else [])
         before = [vm.get_account(k) for k in watched]
-        meta = send(vm, payer, ix, label, *signers, refuse=reject, verbose=False)
+        # Tag 16 with an owner exit rotates custody and redeems in the same
+        # transaction. Give both implementations the same explicit CU budget.
+        owner_exit = ix.program_id == TWAP and ix.data[0] == 16 and len(ix.data) == 17
+        meta = send(vm, payer, ix, label, *signers, refuse=reject, verbose=False,
+                    cu_limit=400_000 if owner_exit else None)
         after = [vm.get_account(k) for k in watched]
         if reject:
             check(before == after, label + ': rejection changed accounts')

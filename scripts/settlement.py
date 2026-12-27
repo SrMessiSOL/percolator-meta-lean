@@ -169,7 +169,7 @@ def settle(vm: LiteSVM, fixture: dict[str, bytes], executor: Pubkey,
     fut, sq, dao, prop, squad, vault = (Pubkey.from_bytes(fixture[k]) for k in (
         "metaOwner", "squadsOwner", "dao", "futarchy", "squads", "vault"))
     m, _ = pda(sq, b"multisig", b"multisig", dao)
-    creator = bytes([7]) * 32
+    creator = fixture.get("daoCreator", bytes([7]) * 32)
     dao_key, db = pda(fut, b"dao", creator, pack("<Q", 1))
     prop_key, pb = pda(fut, b"proposal", squad)
     require(dao_key == dao and prop_key == prop, "unexpected fixture PDA")

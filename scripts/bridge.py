@@ -4,6 +4,7 @@ from struct import pack, unpack_from
 import argparse
 import solders
 from solders.account import Account
+from solders.compute_budget import set_compute_unit_limit
 from solders.instruction import AccountMeta, Instruction
 from solders.keypair import Keypair
 from solders.litesvm import LiteSVM
@@ -42,8 +43,9 @@ def a(key,flags=''):
 def getkey(f,k):
     return Pubkey.from_bytes(f[k])
 
-def send(vm,payer,ix,label,*additional,refuse=False,require_cpi=None,verbose=True):
-    tx = Transaction.new_signed_with_payer([ix],payer.pubkey(),[payer,*additional],vm.latest_blockhash())
+def send(vm,payer,ix,label,*additional,refuse=False,require_cpi=None,verbose=True,cu_limit=None):
+    instructions = [ix] if cu_limit is None else [set_compute_unit_limit(cu_limit), ix]
+    tx = Transaction.new_signed_with_payer(instructions,payer.pubkey(),[payer,*additional],vm.latest_blockhash())
     check(tx.verify_with_results() == [True]*(1+len(additional)), 'invalid test signature')
     check(len(bytes(tx))<=1232, 'transaction too large')
     result = vm.send_transaction(tx)

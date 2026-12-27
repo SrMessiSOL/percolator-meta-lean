@@ -46,7 +46,7 @@ Read [the election rules](GENESIS.md), [program instructions and test assumption
 
 ## Existing DAO adapter
 
-The [typed producer](dispatch/Percolator/GovernanceModule.lean) and [original adapter](DecisionGov/Adapter.lean) publish a 144-byte `GVRP` proposal account. A separate Incentives instruction applies each change or cancels it before activation. We keep MetaDAO specific to this producer. Incentives binds one governance program and one realm at initialization. A [signed decision](results/governance-scope.txt) was rejected by an instance configured for another program and by one configured for another DAO. The original TWAP custody policy has its own [Squads requirements](INTEGRATION.md#governance-boundaries).
+The [typed producer](dispatch/Percolator/GovernanceModule.lean) and [original adapter](DecisionGov/Adapter.lean) publish a 144-byte `GVRP` proposal account. A separate Incentives instruction applies each change or cancels it before activation. We keep MetaDAO specific to this producer. Incentives binds one governance program and one realm at initialization. [Two simulated DAOs](results/governance-scope.txt) use the same adapter with separate configurations. Each can set its own rate. Both cross-DAO applications and a different program are rejected. The original TWAP custody policy has its own [Squads requirements](INTEGRATION.md#governance-boundaries).
 
 | Decision | Adapter opcode | Incentives apply | Incentives veto |
 |---|---:|---:|---:|

@@ -1,31 +1,48 @@
-PASS  Squads creates vault transaction (32988 CU)
-PASS  Squads creates active proposal (12954 CU)
-PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  Squads creates vault transaction (33048 CU)
+PASS  Squads creates active proposal (13014 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 49826 CU
 PASS  initialize_proposal (29683 CU)
-PASS  stake_to_proposal (44692 CU)
-PASS  stake_to_proposal (41240 CU)
+PASS  stake_to_proposal (44683 CU)
+PASS  stake_to_proposal (41231 CU)
 PASS  launch rejected stake, quote or base short by one raw unit
 PASS  launch_proposal (61515 CU)
 PASS  50% of each spot reserve backs both conditional outcomes
-PASS  trader collateral split, 8 signed conditional swaps, 152143-301674 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  trader collateral split, 8 signed conditional swaps, 152143-301665 CU per swap, TWAPs 1057312494752 / 1021139918845
 PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
-PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 213918 CU
-PASS  Squads execution including DecisionGov CPI (43397 CU)
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 213858 CU
+PASS  Squads execution including DecisionGov CPI (43457 CU)
+PASS  Squads Approved -> Executed, decision #7 144-byte receipt #7, action 2 slot 12000
+PASS  Squads refusal (18041 CU)
+PASS  Squads creates vault transaction (29988 CU)
+PASS  Squads creates active proposal (14454 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 57326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (40183 CU)
+PASS  stake_to_proposal (36731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (54015 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 141643-291174 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 203427 CU
+PASS  Squads execution including DecisionGov CPI (46397 CU)
 PASS  Squads Approved -> Executed, decision #7 144-byte receipt #7, action 2 slot 12000
 PASS  Squads refusal (17981 CU)
 PASS  SPL Token InitializeMint2 (201 CU)
 PASS  Percolator Init (2110 CU)
-PASS  Percolator AddFirst 300 bps (6054 CU)
+PASS  Percolator AddFirst 300 bps (7554 CU)
 PASS  Percolator AddFirst 6700 bps (6053 CU)
-PASS  refused other program (1996 CU)
 PASS  SPL Token InitializeMint2 (201 CU)
-PASS  Percolator Init (3610 CU)
-PASS  Percolator AddFirst 300 bps (6054 CU)
-PASS  Percolator AddFirst 6700 bps (7553 CU)
-PASS  refused other DAO (8023 CU)
+PASS  Percolator Init (5110 CU)
+PASS  Percolator AddFirst 300 bps (7554 CU)
+PASS  Percolator AddFirst 6700 bps (10553 CU)
 PASS  SPL Token InitializeMint2 (201 CU)
-PASS  Percolator Init (3610 CU)
+PASS  Percolator Init (5110 CU)
 PASS  Percolator AddFirst 300 bps (6054 CU)
-PASS  Percolator AddFirst 6700 bps (6053 CU)
-PASS  matching program and DAO (9108 CU)
-PASS  signed rate decision required both the configured program and the configured DAO
+PASS  Percolator AddFirst 6700 bps (9053 CU)
+PASS  refused other program (3496 CU)
+PASS  refused DAO B decision on A (2023 CU)
+PASS  refused DAO A decision on B (5023 CU)
+PASS  DAO A on A (7608 CU)
+PASS  DAO B on B (15108 CU)
+PASS  one adapter, two DAOs, independent rates and both cross-DAO decisions refused
