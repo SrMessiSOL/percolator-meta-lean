@@ -5,6 +5,8 @@ import DecisionGov.Genesis
 import DecisionGov.TopUp
 import DecisionGov.Election
 import DecisionGov.Strategy
+import DecisionGov.Insurance
+import DecisionGov.Receipt
 
 #print axioms DecisionGov.authorized_fields
 #print axioms DecisionGov.rejected_cannot_publish
@@ -50,3 +52,18 @@ import DecisionGov.Strategy
 #print axioms DecisionGov.Strategy.history_preserves
 #print axioms DecisionGov.Strategy.no_receipt_replay
 #print axioms DecisionGov.Strategy.no_second_position
+#print axioms DecisionGov.Insurance.virtual_positive
+#print axioms DecisionGov.Insurance.redeem_bound
+#print axioms DecisionGov.Insurance.payout_bound
+#print axioms DecisionGov.Insurance.principal_cap
+#print axioms DecisionGov.Insurance.extinct_position
+#print axioms DecisionGov.Insurance.burn_rate_safe
+#print axioms DecisionGov.Insurance.deposit_conserved
+#print axioms DecisionGov.Insurance.deposit_rounding
+#print axioms DecisionGov.Insurance.retire_bounds
+#print axioms DecisionGov.Insurance.retire_conserved
+#print axioms DecisionGov.Insurance.no_second_retirement
+#print axioms DecisionGov.Receipt.part_le_cash
+#print axioms DecisionGov.Receipt.payout_bounds
+#print axioms DecisionGov.Receipt.withdraw_conserves
+#print axioms DecisionGov.Receipt.forfeit_zero

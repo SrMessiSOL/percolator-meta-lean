@@ -3,8 +3,8 @@ open Lean LeanSVM.Compiler
 
 def main : IO Unit := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{module := `DecisionGov.Escrow}] {}
-  match compileEntrypoint env `DecisionGov.Escrow.entrypoint with
+  let env ← importModules #[{module := `DecisionGov.Insured}] {}
+  match compileEntrypoint env `DecisionGov.Insured.entrypoint with
   | .error reason => throw (IO.userError reason)
   | .ok r =>
     IO.FS.writeBinFile "build/GenesisEscrow.so" r.elfBytes

@@ -5,11 +5,17 @@ Experimental governance for Percolator on Solana. This independent project has t
 - **New DAO.** A [compiled Genesis program](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens two MetaDAO decision markets in LiteSVM.
 - **Existing DAO.** MetaDAO decision markets authorize one change to Percolator incentives. [Integration tests](INTEGRATION.md) cover the compiled adapter, Squads and the Percolator incentive module.
 
-**Version 0.5 is a local prototype.** It has two separate compiled programs. The Genesis voting pool uses refundable SPL deposits. Integration with the loss-bearing Percolator insurance subledger remains open. All test tokens and signers are disposable. Nothing has been deployed to Solana.
+**Version 0.6 is a local prototype.** Genesis can now deposit voting funds into the [Percolator insurance pool](INSURANCE.md). A ballot records nominal principal. A withdrawal pays the value of the receipt, which can fall to zero. The original refundable mode is still available. All tokens and signers are disposable. Nothing has been deployed to Solana.
+
+### What is written in Lean?
+
+Both programs in this project, [GenesisEscrow](DecisionGov/Insured.lean) and [DecisionGov](DecisionGov/Adapter.lean), compile from Lean 4 to sBPF v3 with LeanSVM. The models, proofs and compiler entrypoints are Lean too. Node.js runs the builds, Python drives signed transactions in LiteSVM, and the local explorer uses HTML and JavaScript. MetaDAO, Squads and SPL Token run as external programs. The tests use Percolator's original Lean Insurance module and four original Core handlers with a reduced dispatcher. The full perps engine is outside this experiment.
+
+The [verification workflow](.github/workflows/verify.yml) rebuilds both programs from Lean and compares the resulting binaries byte for byte to the committed files. The integration tests load separate pinned Percolator binaries and external fixtures. [Rebuild instructions](INSURANCE.md#reproduce) cover the insurance module and the reduced Core dispatcher.
 
 ## Genesis and DAO-owned liquidity
 
-The [signed test](results/escrow-and-dao.txt) starts with a one-million-COIN fixed supply. Two competing plans receive 65,000 and 35,000 votes. The winning recipients can claim their exact amounts once. In a separate [tie case](results/escrow-tie.txt), both voters recover their deposits and the COIN stays locked.
+The [signed insurance test](results/insured-genesis.txt) starts with one million COIN and 100,000 units of mock quote. Depositors vote 65,000 to 35,000 on competing allocations of the entire supply. The same plan wins with no loss and with simulated losses of 20% and 100%. In a separate 50/50 tie, both owners can redeem their remaining shares after the deadline. All COIN stays locked because no plan won. The original [refundable election](results/escrow-and-dao.txt) and [tie](results/escrow-tie.txt) still run separately.
 
 A volunteer pairs 100,000 claimed COIN with 10,000 mock USDC. After eight swaps and the first approval, the provider voluntarily contributes both assets and Squads deposits them under DAO control. The second market runs on this DAO-owned position. Eight more swaps lead to the second vote, allowing Squads to redeem into its treasury. The provider's contribution includes an extra 5,499.867781 COIN to restore the desired deposit after trading.
 
@@ -43,7 +49,7 @@ The measured build is 7,144 bytes, with 851 instructions and a 176-byte maximum 
 
 - Run `node scripts/check-layout.mjs /path/to/percolator-lean` with the pinned commit present in Git. This compares the 12 fields, offsets, sizes and consumer reads with the original source.
 - With `@solana/web3.js@1.98.4` available to Node, run `node scripts/fixture.cjs`. The exported `buildWeightAction` constructs the inner instruction and public addresses. The self-test compiles a v0 message and verifies the saved byte vectors. The surrounding Borsh fixtures are synthetic. The helper never signs or sends a transaction.
-- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to list the axioms of the 44 reported theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
+- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to list the axioms of the 59 reported theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
 
 The validated example uses proposal 7 and Squads transaction 42. Publication at slot 12,000 emits a 500 bps weight for the configured target. In the consumer model, epoch 21 retains 300 bps and epoch 22 uses 500 bps. The example reserves 7,200 bps in total. These are test inputs only.
 

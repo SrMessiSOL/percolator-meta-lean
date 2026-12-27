@@ -29,7 +29,7 @@ if __name__=='__main__':
         verify('proofs',['lean','-DwarningAsError=true','Proofs.lean'])
         verify('replay',['lean','-DwarningAsError=true','--run','Run.lean'])
         verify('first-deposit',['lean','-DwarningAsError=true','--run','GenesisDemo.lean'])
-        for suite in ('DistributionTests', 'ElectionTests', 'StrategyTests'):
+        for suite in ('DistributionTests', 'ElectionTests', 'StrategyTests', 'InsuranceTests', 'ReceiptTests'):
             verify(suite,['lean','-DwarningAsError=true',suite+'.lean'])
         verify('genesis-election',['lean','-DwarningAsError=true','--run','GenesisElectionDemo.lean'])
         trace = ROOT/'build'/'genesis-trace.json'
@@ -38,6 +38,7 @@ if __name__=='__main__':
     for name,file,params in [
         ('fixtures','fixtures',[]),('direct','replay_sbf',[]),('first-lp','bootstrap',[]),
         ('dao','create_dao',[]),('genesis','genesis_flow',[]),
+        ('insurance-bank','insurance_bank',[]),
         ('signed-squads','bridge',['--through','squads']),
         ('signed-markets','bridge',['--through','adapter'])]:
         verify(name,[sys.executable,'-Bs','scripts/'+file+'.py',*params])
@@ -45,5 +46,6 @@ if __name__=='__main__':
         verify('genesis-handoff',[sys.executable,'-Bs','scripts/genesis_handoff.py',str(trace)])
         verify('escrow-and-dao',[sys.executable,'-Bs','scripts/escrow_dao.py',str(trace)])
         verify('escrow-tie',[sys.executable,'-Bs','scripts/escrow_tie.py',str(trace)])
+        verify('insured-genesis',[sys.executable,'-Bs','scripts/escrow_dao.py',str(trace),'--insured'])
     if args.with_percolator:
         verify('signed-percolator',[sys.executable,'-Bs','scripts/bridge.py','--through','percolator'])

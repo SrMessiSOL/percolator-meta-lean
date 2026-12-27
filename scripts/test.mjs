@@ -33,14 +33,14 @@ for (const m of ['Types','Sha256','Keccak256','Blake3','Ed25519','Runtime','Inpu
   run('lean',['-o',resolve(build,n+'.olean'),n+'.lean'],svm)
   console.log('OK  '+n)
 }
-for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Strategy','Escrow','Adapter','Fixture','Replay','']) {
+for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Strategy','Escrow','Insured','Insurance','Receipt','Adapter','Fixture','Replay','']) {
   const n=m ? 'DecisionGov/'+m : 'DecisionGov'
   run('lean',['-DwarningAsError=true','-o',resolve(build,n+'.olean'),n+'.lean'])
   console.log('OK  '+n)
 }
 run('lean',['-DwarningAsError=true','--run','Run.lean'])
 run('lean',['-DwarningAsError=true','--run','GenesisDemo.lean'])
-for(const suite of ['DistributionTests.lean','ElectionTests.lean','StrategyTests.lean']) {
+for(const suite of ['DistributionTests.lean','ElectionTests.lean','StrategyTests.lean','InsuranceTests.lean','ReceiptTests.lean']) {
   run('lean',['-DwarningAsError=true',suite])
   console.log('OK  '+suite)
 }

@@ -1,14 +1,16 @@
 # Genesis on Solana
 
-[Escrow.lean](DecisionGov/Escrow.lean) is a separate sBPF v3 program for the
+[Insured.lean](DecisionGov/Insured.lean) extends the election in
+[Escrow.lean](DecisionGov/Escrow.lean). Together they compile to one sBPF v3 program for the
 local experiment. It accepts real SPL deposits in LiteSVM, calculates both
 strict majorities, seals a complete allocation, pays claims and burns expired
 amounts. The custody authority is a program-derived address (PDA). There is
 no administrator instruction for choosing a winner or transferring COIN.
 
-**Research scope.** The quote pool is a refundable voting deposit. It has
-no market exposure, loss accounting, share pricing or link to Percolator's
-insurance subledger. A withdrawal returns the unlocked nominal amount.
+**Funding modes.** The instruction table below describes refundable deposits
+(op 0). A voter can recover unlocked nominal principal. The [insurance mode](INSURANCE.md)
+(op 11) binds a second layout to Percolator and exposes deposits to losses.
+Both modes share the voting, claim and expiry rules.
 The program only records liquidity terms. Neither a vote nor a claim spends
 the provider's wallet. Providing liquidity and giving the position to the DAO
 require separate signed actions. No public deployment or wallet is configured.
@@ -24,6 +26,7 @@ node scripts/test.mjs
 python -m pip install solders==0.29.0
 python -Bs scripts/fixtures.py --download
 python -Bs scripts/escrow_dao.py build/genesis-trace.json
+python -Bs scripts/escrow_dao.py build/genesis-trace.json --insured
 python -Bs scripts/verify.py --with-lean --with-percolator
 ```
 
@@ -38,8 +41,8 @@ the released ELF and the pure election specification.
 
 ## Recorded run
 
-The [23,784-byte ELF](build/GenesisEscrow.so) has 2,931 instructions and a
-136-byte maximum stack frame reported by the compiler. Its [signed test](results/escrow-and-dao.txt)
+The [34,992-byte ELF](build/GenesisEscrow.so) has 4,332 instructions and a
+240-byte maximum stack frame reported by the compiler. The [refundable test](results/escrow-and-dao.txt)
 executes two elections from the Lean trace. One expires with 850,000 paid
 and 150,000 burned. The other pays all 1,000,000 COIN. A separate
 [tie test](results/escrow-tie.txt) rejects both plans and a late trigger after
@@ -91,7 +94,8 @@ must exceed half the outstanding principal. Support for the proposed winner
 must exceed half the principal voted. The program reads both totals when
 triggered. An exact tie cannot win. Missing the trigger window leaves the
 COIN vault unsealed. Claims and burns then remain disabled. A voter can
-still retract and withdraw their deposit. This experiment has no unsealed
+still retract and withdraw at the value allowed by the funding mode.
+This experiment has no unsealed
 COIN recovery instruction.
 
 The [pure strategy model](DecisionGov/Strategy.lean) checks three options.

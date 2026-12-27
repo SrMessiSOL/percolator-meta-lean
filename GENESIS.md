@@ -1,6 +1,6 @@
 # Genesis and COIN distribution
 
-This page documents the pure election specification and the original isolated SPL replay. [GenesisEscrow](ESCROW.md) implements the separate compiled path. It uses a PDA for custody and a refundable quote pool in place of insurance exposure. See the [signed run](results/escrow-and-dao.txt) for the complete path to DAO-owned liquidity.
+This page documents the pure election specification and the original isolated SPL replay. [GenesisEscrow](ESCROW.md) implements the compiled path with PDA custody. It offers refundable deposits or [Percolator insurance receipts](INSURANCE.md). The [signed insurance run](results/insured-genesis.txt) follows the same COIN mint through DAO-owned liquidity.
 
 How does a new DAO decide who receives COIN before it has a liquid market?
 In this model the insurance pool's participants choose a complete allocation

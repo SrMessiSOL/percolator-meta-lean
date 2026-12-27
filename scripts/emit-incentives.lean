@@ -31,11 +31,15 @@ def emitForComparison (env : Environment) (n : Name) : Except String ByteArray :
   return binary
 
 end LeanSVM.Compiler
-def main : IO Unit := do
+def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
-  let env ← importModules #[{module := `Percolator.IncentivesModule}] {}
-  match LeanSVM.Compiler.emitForComparison env `Percolator.IncentivesModule.entrypoint with
+  let (mod, entry, path) := if args == ["Insurance"] then
+    (`Percolator.InsuranceModule, `Percolator.InsuranceModule.entrypoint, "build/insurance_module.so")
+  else
+    (`Percolator.IncentivesModule, `Percolator.IncentivesModule.entrypoint, "build/incentives_module.so")
+  let env ← importModules #[{module := mod}] {}
+  match LeanSVM.Compiler.emitForComparison env entry with
   | .error reason => throw (IO.userError reason)
   | .ok binary =>
-    IO.FS.writeBinFile "build/incentives_module.so" binary
-    IO.println s!"Pre-peephole Incentives program, {binary.size} bytes"
+    IO.FS.writeBinFile path binary
+    IO.println s!"Pre-peephole {mod} program, {binary.size} bytes"

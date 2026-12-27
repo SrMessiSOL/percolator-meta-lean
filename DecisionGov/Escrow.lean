@@ -38,7 +38,8 @@ open LeanSVM LeanSVM.AccountView
 
 @[noinline] def config (c : AccountView) (pid : Ptr) : SolanaM Unit := do
   same (ownerPtr c) pid
-  check ((← dataLen c) == 256)
+  let size ← dataLen c
+  check (size == 256 || size == 384)
   check ((← readDataU64 c 0) == 0x31474643)
 
 @[noinline] def plan (c p : AccountView) (pid : Ptr) : SolanaM Unit := do
@@ -58,7 +59,7 @@ open LeanSVM LeanSVM.AccountView
   AccountView.requireSigner who
   AccountView.requireWritable b
   same (ownerPtr b) pid
-  check ((← dataLen b) == 128)
+  check ((← dataLen b) == (if (← dataLen c) == 384 then 160 else 128))
   check ((← readDataU64 b 0) == 0x314c4142)
   same (dataPtr b + 8) (keyPtr c)
   same (dataPtr b + 40) (keyPtr who)
@@ -98,13 +99,24 @@ open LeanSVM LeanSVM.AccountView
 
 @[noinline] def initConfig (input : Ptr) : SolanaM Unit := do
   let (c, coin, v, auth, quoteMint, qv, tok, ix, pid) ← Input.parseStrict7 input
-  check (ix.len == 25)
-  check ((← loadU8 ix.ptr 0) == 0)
+  check (ix.len == 25 || ix.len == 153)
+  let op ← loadU8 ix.ptr 0
   AccountView.requireSigner c
   AccountView.requireWritable c
   same (ownerPtr c) pid
-  check ((← dataLen c) == 256)
+  check ((← dataLen c) == ix.len + 231)
   check ((← readDataU64 c 0) == 0)
+  if ix.len == 153 then
+    check (op == 11)
+    check (!(← zeroKey (ix.ptr + 25)))
+    check (!(← zeroKey (ix.ptr + 57)))
+    check (!(← zeroKey (ix.ptr + 89)))
+    check (!(← zeroKey (ix.ptr + 121)))
+    pubkeyCopy (dataPtr c + 256) (ix.ptr + 25)
+    pubkeyCopy (dataPtr c + 288) (ix.ptr + 57)
+    pubkeyCopy (dataPtr c + 320) (ix.ptr + 89)
+    pubkeyCopy (dataPtr c + 352) (ix.ptr + 121)
+  else check (op == 0)
   CPI.checkTokenProg tok
   let _ ← custody c auth pid
   vault v coin auth tok
@@ -221,11 +233,12 @@ open LeanSVM LeanSVM.AccountView
   CPI.writeMeta metas b 1 1
   CPI.writeAccountInfo infos b
   storeU32 args 0 8
-  storeU64 args 4 128
+  let positionSize : UInt64 := if (← dataLen c) == 384 then 160 else 128
+  storeU64 args 4 positionSize
   CPI.writeInstruction buf (keyPtr sys) metas 1 args 12
   let rc ← sysInvokeSignedC buf infos 1 seeds 1
   SolanaM.require (rc == 0) rc
-  check ((← dataLen b) == 128)
+  check ((← dataLen b) == positionSize)
   CPI.writeAccountInfo infos b
   storeU32 args 0 1
   pubkeyCopy (args + 4) pid
@@ -345,6 +358,8 @@ open LeanSVM LeanSVM.AccountView
     let qty ← consume c b who pid arg
     CPI.tokenTransferCheckedSigned tok v m dest auth qty decimals 0x314e4547 (keyPtr c) bump
   else
+    -- A receipt-backed ballot can never be funded or redeemed at par.
+    check ((← dataLen c) == 256)
     check ((op == 4 || op == 5) && arg > 0)
     same (dataPtr c + 80) (keyPtr m)
     same (dataPtr c + 112) (keyPtr v)

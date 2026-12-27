@@ -10,6 +10,10 @@ Running ElectionTests
 PASS ElectionTests
 Running StrategyTests
 PASS StrategyTests
+Running InsuranceTests
+PASS InsuranceTests
+Running ReceiptTests
+PASS ReceiptTests
 Running genesis-election
 PASS genesis-election
 Running distribution-spl
@@ -24,6 +28,8 @@ Running dao
 PASS dao
 Running genesis
 PASS genesis
+Running insurance-bank
+PASS insurance-bank
 Running signed-squads
 PASS signed-squads
 Running signed-markets
@@ -34,5 +40,7 @@ Running escrow-and-dao
 PASS escrow-and-dao
 Running escrow-tie
 PASS escrow-tie
+Running insured-genesis
+PASS insured-genesis
 Running signed-percolator
 PASS signed-percolator

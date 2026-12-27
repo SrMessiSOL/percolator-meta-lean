@@ -5,3 +5,6 @@ import DecisionGov.TopUp
 import DecisionGov.Election
 import DecisionGov.Strategy
 import DecisionGov.Escrow
+import DecisionGov.Insured
+import DecisionGov.Insurance
+import DecisionGov.Receipt

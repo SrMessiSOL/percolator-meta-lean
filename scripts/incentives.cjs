@@ -22,7 +22,13 @@ function walk(name){
   mods.set(name,{name,cwd,f,out,deps,done:fs.existsSync(out)&&fs.statSync(out).size>0})
   deps.forEach(walk)
 }
-walk('Percolator.IncentivesModule')
+const insurance = process.argv.includes('--insurance')
+const moduleName = insurance ? 'Insurance' : 'Incentives'
+walk('Percolator.' + moduleName + 'Module')
+if (insurance) {
+  walk('LeanSVM.Verify.DispatchRows')
+  for (const name of ['Deposit','PotPayout','InitDex','CreateMarket']) walk('Percolator.Core.Impl.'+name)
+}
 const list=[...mods.values()]
 let done=list.filter(x=>x.done).length
 const run=(args,cwd)=>new Promise((resolve,reject)=>{
@@ -55,11 +61,17 @@ async function build(){
     if(!jobs.size)throw Error('Import cycle')
     await Promise.race(jobs)
   }
-  await run(['--run','scripts/emit-incentives.lean'],base)
-  const entry=JSON.parse(fs.readFileSync(path.join(root,'programs.json'),'utf8')).find(x=>x.file==='incentives_module.so')
+  if (process.argv.includes('--modules-only')) return
+  await run(['--run','scripts/emit-incentives.lean',moduleName],base)
+  const entry=JSON.parse(fs.readFileSync(path.join(root,'programs.json'),'utf8')).find(x=>x.file===moduleName.toLowerCase()+'_module.so')
   const elf=fs.readFileSync(path.join(base,'build',entry.file))
   const hash=require('node:crypto').createHash('sha256').update(elf).digest('hex')
   if(hash!==entry.sha256||elf.length!==entry.size)throw Error('ELF differs from programs.json: '+hash)
-  console.log('Matched pinned Incentives program:',hash)
+  console.log('Matched pinned '+moduleName+' program:',hash)
+  if (insurance) {
+    fs.mkdirSync(path.join(cache,'scripts'),{recursive:true})
+    await run(['-DwarningAsError=true','-o',path.join(cache,'scripts','CoreInsurance.olean'),'scripts/CoreInsurance.lean'],base)
+    await run(['--run','scripts/emit-insurance-core.lean'],base)
+  }
 }
 build().catch(e=>{console.error(e);process.exitCode=1})

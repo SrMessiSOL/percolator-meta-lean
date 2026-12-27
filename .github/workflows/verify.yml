@@ -39,6 +39,12 @@ jobs:
       - name: Build Lean modules and check proofs
         run: node scripts/test.mjs
 
+      - name: Rebuild both programs from Lean and compare the sBPF binaries
+        run: |
+          node scripts/compile.mjs
+          node scripts/compile.mjs --escrow
+          git diff --exit-code -- build/DecisionGov.so build/GenesisEscrow.so
+
       - name: Rebuild and test the Genesis explorer
         run: |
           node scripts/explorer.mjs

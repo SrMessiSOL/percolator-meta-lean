@@ -33,6 +33,12 @@ def key_order(pubkey):
 
 
 class Escrow:
+    config_size = 256
+    ballot_size = 128
+
+    def setup_data(self):
+        return pack("<B3Q", 0, WINDOW, DELAY, DURATION)
+
     def __init__(self, supply, amounts):
         self.vm, self.payer = fresh_vm()
         check(self.vm.get_clock().slot == START, "unexpected initial slot")
@@ -45,7 +51,7 @@ class Escrow:
         self.voters = [Keypair() for _ in PRINCIPAL]
         cfg = Keypair()
         self.cfg = cfg.pubkey()
-        create(self.vm, self.payer, cfg, 256, self.program)
+        create(self.vm, self.payer, cfg, self.config_size, self.program)
         self.auth = addr(self.program, b"GEN1", self.cfg)
         self.coin, issuer = self.mint()
         self.vault = self.account(self.auth, self.coin)
@@ -59,7 +65,7 @@ class Escrow:
         self.mint_to(self.coin, issuer, self.vault, self.supply)
         self.fixed_accounts = [a(self.cfg, "sw"), a(self.coin), a(self.vault),
                                a(self.auth), a(self.quote), a(self.quote_vault), a(TOKEN)]
-        setup = pack("<B3Q", 0, WINDOW, DELAY, DURATION)
+        setup = self.setup_data()
         self.ix("refuse COIN with active mint authority", setup, self.fixed_accounts, cfg,
                 refuse=True)
         revoke = Instruction(TOKEN, bytes([6, 0, 0]), [a(self.coin, "w"), a(issuer.pubkey(), "s")])
@@ -89,7 +95,7 @@ class Escrow:
         set_time(self.vm, slot, 2300 + (slot - START) * 2 // 5)
 
     def config(self):
-        return read(self.vm, self.cfg, b"CFG1", 256, self.program)
+        return read(self.vm, self.cfg, b"CFG1", self.config_size, self.program)
 
     def mint(self):
         mint, issuer = Keypair(), Keypair()
@@ -160,12 +166,12 @@ class Escrow:
 
     def open_ballot(self, who):
         ballot = self.ballot(who)
-        rent = self.vm.minimum_balance_for_rent_exemption(128)
+        rent = self.vm.minimum_balance_for_rent_exemption(self.ballot_size)
         ix = transfer(dict(from_pubkey=self.payer.pubkey(), to_pubkey=ballot, lamports=rent))
         send(self.vm, self.payer, ix, "pre-fund ballot rent", verbose=False)
         metas = [a(self.cfg), a(ballot, "w"), a(who.pubkey(), "s"), a(SYS)]
         self.ix("PDA allocates and assigns ballot", bytes([3]), metas, who, cpi=SYS)
-        data = read(self.vm, ballot, b"BAL1", 128, self.program)
+        data = read(self.vm, ballot, b"BAL1", self.ballot_size, self.program)
         check(data[8:72] == bytes(self.cfg) + bytes(who.pubkey()), "wrong voter")
 
     def move(self, op, who, amount, label, refuse=False, plan=None, destination=None,

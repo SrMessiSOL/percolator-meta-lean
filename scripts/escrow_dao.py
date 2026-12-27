@@ -17,6 +17,7 @@ from replay_sbf import ROOT
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("trace", type=Path)
+    cli.add_argument("--insured", action="store_true", help="use Percolator Insurance receipts")
     args = cli.parse_args()
     check(solders.__version__ == "0.29.0", "expected solders==0.29.0")
     elf = (ROOT / "build" / "GenesisEscrow.so").read_bytes()
@@ -26,7 +27,11 @@ def main():
     check(digest == (ROOT / "results" / "escrow.sha256").read_text().strip(),
           "unrecognized GenesisEscrow binary")
     print(f"GenesisEscrow.so {len(elf)} bytes SHA-256 {digest}")
-    bank = escrow_trace.full_bank(args.trace)
+    if args.insured:
+        import insured_genesis
+        bank = insured_genesis.run(args.trace)
+    else:
+        bank = escrow_trace.full_bank(args.trace)
     vm, payer, coin, signers = bank.vm, bank.payer, bank.coin, bank.signers
     winner = Pubkey.from_bytes(bank.config()[200:232])
     data = read(vm, winner, b"PLN1", 176 + 48 * len(signers), bank.program)
@@ -39,11 +44,18 @@ def main():
           "selected offer does not authorize this voluntary fixture")
     print("PASS  LP identity, claimed allocation and intended pair match the sealed proposal")
     print("Continue from the full election in the original bank. The LP uses independent quote.")
+    if args.insured:
+        before_pool = bank.pool_state()
+        check(before_pool == (insured_genesis.LOCKED, insured_genesis.LOCKED, 0),
+              "unresolved deposits or unexpected insurance loss")
     before = vm.get_account(coin)
     context, _ = dao_liquidity.run(vm, payer, coin, signers, trades=True)
     check(context[0] is vm and context[6] == coin and context[7] != bank.quote and
           bank.balance(bank.auth, bank.quote) == 0 and vm.get_account(coin) == before,
           "original COIN mint must survive both markets unchanged")
+    if args.insured:
+        check(bank.pool_state() == before_pool, "LP or governance changed the insurance pool")
+        print("PASS  insurance cash and locked shares unchanged through both decision markets")
     print("PASS  one bank and fixed COIN mint from Genesis to final DAO redemption")
 
 

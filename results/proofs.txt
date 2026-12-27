@@ -42,3 +42,18 @@
 'DecisionGov.Strategy.history_preserves' depends on axioms: [propext, Classical.choice, Quot.sound]
 'DecisionGov.Strategy.no_receipt_replay' depends on axioms: [propext, Classical.choice, Quot.sound]
 'DecisionGov.Strategy.no_second_position' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Insurance.virtual_positive' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Insurance.redeem_bound' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Insurance.payout_bound' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Insurance.principal_cap' depends on axioms: [propext]
+'DecisionGov.Insurance.extinct_position' depends on axioms: [propext]
+'DecisionGov.Insurance.burn_rate_safe' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Insurance.deposit_conserved' does not depend on any axioms
+'DecisionGov.Insurance.deposit_rounding' does not depend on any axioms
+'DecisionGov.Insurance.retire_bounds' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Insurance.retire_conserved' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Insurance.no_second_retirement' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Receipt.part_le_cash' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Receipt.payout_bounds' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Receipt.withdraw_conserves' depends on axioms: [propext, Quot.sound]
+'DecisionGov.Receipt.forfeit_zero' depends on axioms: [propext]
