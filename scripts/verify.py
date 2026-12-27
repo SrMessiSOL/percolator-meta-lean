@@ -24,12 +24,16 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser()
     cli.add_argument('--with-lean',action='store_true')
     cli.add_argument('--with-percolator',action='store_true')
+    cli.add_argument('--with-devnet-snapshot',action='store_true',
+                     help='replay the three saved, verified devnet programs offline')
     args=cli.parse_args()
+    if args.with_devnet_snapshot and not args.with_lean:
+        cli.error('--with-devnet-snapshot requires --with-lean for the election trace')
     if args.with_lean:
         verify('proofs',['lean','-DwarningAsError=true','Proofs.lean'])
         verify('replay',['lean','-DwarningAsError=true','--run','Run.lean'])
         verify('first-deposit',['lean','-DwarningAsError=true','--run','GenesisDemo.lean'])
-        for suite in ('DistributionTests', 'ElectionTests', 'StrategyTests', 'InsuranceTests', 'ReceiptTests'):
+        for suite in ('DistributionTests', 'ElectionTests', 'StrategyTests', 'InsuranceTests', 'ReceiptTests', 'NoWinnerTests'):
             verify(suite,['lean','-DwarningAsError=true',suite+'.lean'])
         verify('genesis-election',['lean','-DwarningAsError=true','--run','GenesisElectionDemo.lean'])
         trace = ROOT/'build'/'genesis-trace.json'
@@ -38,7 +42,7 @@ if __name__=='__main__':
     for name,file,params in [
         ('fixtures','fixtures',[]),('direct','replay_sbf',[]),('first-lp','bootstrap',[]),
         ('dao','create_dao',[]),('genesis','genesis_flow',[]),
-        ('insurance-bank','insurance_bank',[]),
+        ('insurance-bank','insurance_bank',[]),('devnet-checks','devnet_checks',[]),
         ('signed-squads','bridge',['--through','squads']),
         ('signed-markets','bridge',['--through','adapter'])]:
         verify(name,[sys.executable,'-Bs','scripts/'+file+'.py',*params])
@@ -47,5 +51,8 @@ if __name__=='__main__':
         verify('escrow-and-dao',[sys.executable,'-Bs','scripts/escrow_dao.py',str(trace)])
         verify('escrow-tie',[sys.executable,'-Bs','scripts/escrow_tie.py',str(trace)])
         verify('insured-genesis',[sys.executable,'-Bs','scripts/escrow_dao.py',str(trace),'--insured'])
+        if args.with_devnet_snapshot:
+            verify('devnet-replay',[sys.executable,'-Bs','scripts/escrow_dao.py',str(trace),
+                                    '--insured','--devnet-snapshot'])
     if args.with_percolator:
         verify('signed-percolator',[sys.executable,'-Bs','scripts/bridge.py','--through','percolator'])

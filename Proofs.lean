@@ -7,6 +7,7 @@ import DecisionGov.Election
 import DecisionGov.Strategy
 import DecisionGov.Insurance
 import DecisionGov.Receipt
+import DecisionGov.NoWinner
 
 #print axioms DecisionGov.authorized_fields
 #print axioms DecisionGov.rejected_cannot_publish
@@ -67,3 +68,9 @@ import DecisionGov.Receipt
 #print axioms DecisionGov.Receipt.payout_bounds
 #print axioms DecisionGov.Receipt.withdraw_conserves
 #print axioms DecisionGov.Receipt.forfeit_zero
+#print axioms DecisionGov.NoWinner.trigger_closed
+#print axioms DecisionGov.NoWinner.no_claim_or_burn
+#print axioms DecisionGov.NoWinner.step_preserves
+#print axioms DecisionGov.NoWinner.history_preserves
+#print axioms DecisionGov.NoWinner.no_late_winner
+#print axioms DecisionGov.NoWinner.withdraw_after_retract

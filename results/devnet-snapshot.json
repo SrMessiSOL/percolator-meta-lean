@@ -1,0 +1,32 @@
+{
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "programs": {
+    "conditional_vault.so": {
+      "bytes": 519008,
+      "deploymentSlot": 521886946,
+      "matchesFixture": false,
+      "programData": "GieLGMFVoCwSN4Mz1Tx3AFFf2kZfUKjyVrxZ7kKh6b9s",
+      "programId": "VLTX1ishMBbcX3rdBWGssxawAo1Q2X2qxYFYqiGodVg"
+    },
+    "futarchy.so": {
+      "bytes": 1582192,
+      "deploymentSlot": 521886907,
+      "matchesFixture": false,
+      "programData": "CRg8Tgn3N6StCd7fy8hrWodXVZUX4qNiJkcTRa2CRq1T",
+      "programId": "FUTARELBfJfQ8RDGhg1wdhddq1odMAJUePHFuBYfUxKq"
+    },
+    "squads.so": {
+      "bytes": 1774800,
+      "deploymentSlot": 446638068,
+      "matchesFixture": false,
+      "programData": "Fy3YMJCvwbAXUgUM5b91ucUVA3jYzwWLHL3MwBqKsh8n",
+      "programId": "SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf"
+    }
+  },
+  "sha256": {
+    "conditional_vault.so": "18149a62b5a1b5ac5e54157d9bffa5bdf3c058084d00ddc0caf57d9b5365c50d",
+    "futarchy.so": "c6730d70ad089c08d3e8b6118cd5f6e38b3111bf58fa4831c3c31fc2fbbfc723",
+    "squads.so": "97fb2a5c08e5df5e862d8354ac5b97d3587117f98c4457754ca12e30bef0664d"
+  },
+  "slot": 537562629
+}

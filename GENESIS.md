@@ -44,6 +44,21 @@ tie fails the second. No winner means no authorized COIN claims or burn.
 A sealed plan survives later ballot retractions. The claim deadline uses
 saturating addition of C to the seal slot.
 
+## If no plan wins
+
+A tie, insufficient participation or failure to trigger in time leaves the
+award unset. Once the window closes, no later action in that election can
+seal a plan, distribute tokens or start an expiry burn. The COIN stays in
+the vault. A voter can retract and exit subject to the selected funding
+mode. In insurance mode the receipt value can be zero.
+
+[NoWinner.lean](DecisionGov/NoWinner.lean) proves this for arbitrary finite
+histories with a nondecreasing clock, including rejected actions. It assumes
+the same election and that claims and burns go through its award.
+[NoWinnerTests.lean](NoWinnerTests.lean) includes boundary examples.
+The rules follow the [Genesis reference](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/README.md#L205-L226).
+The model provides no restart, discretionary transfer or recovery key.
+
 ## Reproduce the example
 
 Run from the repository root with Lean 4.36.0, Node 22+, Git and an isolated

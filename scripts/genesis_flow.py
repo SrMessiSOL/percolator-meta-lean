@@ -15,7 +15,7 @@ from bridge import (Keypair,Account,Instruction,Pubkey,Transaction,FailedTransac
 U=10**6
 
 def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blocked=False,
-         active_proposal=None, funded_position=None, prepare_vaults=None):
+         active_proposal=None, funded_position=None, prepare_vaults=None, typed=False):
     """Use synthetic mint funding by default, or real recipient balances in an existing bank."""
     linked=context is not None
     if linked:
@@ -31,8 +31,8 @@ def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blo
     pk=payer.pubkey()
     event=addr(fut,b'__event_authority')
 
-    def call(name,accounts,args=b'',signer=None,error=None):
-        ix=Instruction(fut,disc('global:'+name)+args,[*accounts,a(event),a(fut)])
+    def call(name,accounts,args=b'',signer=None,error=None,remaining=()):
+        ix=Instruction(fut,disc('global:'+name)+args,[*accounts,a(event),a(fut),*remaining])
         signers=[payer] if signer is None else [payer,signer]
         tx=Transaction.new_signed_with_payer([set_compute_unit_limit(500000),ix],pk,signers,vm.latest_blockhash())
         check(all(tx.verify_with_results()) and len(bytes(tx))<=1232,'bad transaction')
@@ -123,7 +123,14 @@ def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blo
         qv,pq,fq=side(quote)
     else:
         (bv,pbm,fb),(qv,pq,fq)=prepare_vaults(vm,payer,prop,qid,question,base,quote)
-    call('initialize_proposal',[a(prop,'w'),a(squad),a(dao,'w'),a(question),a(qv),a(bv),a(pk,'s'),a(pk,'sw'),a(SYS)])
+    extra=[]
+    if typed:
+        check(active_proposal is not None, 'typed proposals require a Squads vault transaction')
+        tx=addr(sq,b'multisig',ms,b'transaction',s.data[40:48])
+        check(vm.get_account(tx).owner == sq, 'missing vault transaction')
+        extra=[a(ms),a(tx)]
+    call('initialize_proposal',[a(prop,'w'),a(squad),*extra,a(dao,'w'),a(question),
+                                a(qv),a(bv),a(pk,'s'),a(pk,'sw'),a(SYS)])
     staker=staker_signer if linked else Keypair()
     who=staker.pubkey()
     src=ata(who,base) if linked else funded(who,base,100*U)
@@ -131,18 +138,20 @@ def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blo
     dst=funded(prop,base,0)
     staked=addr(fut,b'stake',prop,who)
     call('stake_to_proposal',[a(prop,'w'),a(dao,'w'),a(src,'w'),a(dst,'w'),a(staked,'w'),
-         a(who,'s'),a(pk,'sw'),a(TOKEN),a(ATA),a(SYS)],pack('<Q',100*U),staker)
+         a(who,'s'),a(pk,'sw'),a(TOKEN),*([] if typed else [a(ATA)]),a(SYS)],pack('<Q',100*U),staker)
     check(balance(src)==before_stake-100*U and balance(dst)==100*U,'stake balance mismatch')
     outcomes=[pbm,pq,fb,fq]
     launch=[a(prop,'w'),a(bv),a(qv),*[a(k) for k in outcomes],a(dao,'w'),a(pk,'sw'),
-            *[a(ata(dao,k),'w') for k in outcomes],a(SYS),a(TOKEN),a(ATA)]
+            *[a(ata(dao,k),'w') for k in outcomes],*([a(ms),a(squad)] if typed else []),
+            a(SYS),a(TOKEN),a(ATA)]
     if staged:
         call('launch_proposal',launch,error='InsufficientLiquidity')
         positions.append(deposit(70000*U+1,7000*U,True))
     expected=(10000*U,100000*U+int(staged))
     check(unpack_from('<2Q',vm.get_account(dao).data,109)==expected,'unexpected spot pair')
     lp_before=[vm.get_account(p) for p in positions]
-    call('launch_proposal',launch)
+    # ExecuteArbitrary requires the bound Squads transaction after the event CPI keys.
+    call('launch_proposal',launch,remaining=[a(tx)] if typed else [])
     data=vm.get_account(dao).data
     check(data[8]==1 and vm.get_account(prop).data[52]==1,'launch did not open a proposal')
     check(unpack_from('<2Q',data,109)==(5000*U,50000*U+int(staged)),'spot rounding')

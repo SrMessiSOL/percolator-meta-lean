@@ -92,7 +92,7 @@ def queue(context, executor, index, vault, inner):
     return proposal, Instruction(sq, disc("global:vault_transaction_execute"), metas)
 
 
-def approve(context, proposal, squad, trades):
+def settle(context, proposal, squad, trades, *, typed=False):
     """Futarchy decides and votes using either signed history or fixture observations."""
     vm, payer, fut, sq, dao, ms, base, quote, ba, qa = context
     data = vm.get_account(proposal).data
@@ -100,10 +100,12 @@ def approve(context, proposal, squad, trades):
     question = Pubkey.from_bytes(data[150:182])
     bv, qv = [addr(VAULT, b"conditional_vault", question, mint) for mint in (base, quote)]
     pb, pq, fb, fq = [Pubkey.from_bytes(data[i:i+32]) for i in (218, 250, 282, 314)]
+    passed = True
     if trades:
         from dao_trades import History
         history = History(context, proposal)
-        history.play()
+        passed = history.play(typed=typed)
+        check(passed == (not typed), "unexpected outcome for the recorded swap series")
     else:
         for vault, mint in [(bv, base), (qv, quote)]:
             create_ata(vm, payer, vault, mint)
@@ -121,10 +123,14 @@ def approve(context, proposal, squad, trades):
             ba, qa, VAULT, ve, TOKEN, qv, ata(qv, quote), pq, fq, pb, fb, bv, ata(bv, base), fe, fut]
     metas = [a(k, "" if k in (ms, sq, VAULT, ve, TOKEN, fe, fut) else "w") for k in keys]
     finalize = Instruction(fut, disc("global:finalize_proposal"), metas)
-    logs = signed(vm, payer, "Futarchy approval and DAO vote", [finalize])
+    logs = signed(vm, payer, "Futarchy settlement and DAO vote", [finalize])
     s = vm.get_account(squad).data
-    check(f"Program {sq} invoke [2]" in logs and s[48] == 3 and s[58:94] == pack("<I", 1)
-          + bytes(dao) and vm.get_account(proposal).data[52] == 2, "missing DAO vote")
+    voters = (pack("<I", 1) + bytes(dao) + bytes(8) if passed
+              else bytes(4) + pack("<I", 1) + bytes(dao) + bytes(4))
+    check(f"Program {sq} invoke [2]" in logs and s[48] == (3 if passed else 2)
+          and s[58:102] == voters and vm.get_account(proposal).data[52] == (2 if passed else 3),
+          "missing DAO vote or incorrect outcome")
+    print("PASS  proposal approved by DAO" if passed else "PASS  proposal rejected by DAO")
     check(vm.get_account(dao).data[8] == 0, "expected spot pool after settlement")
     return history.collect() if trades else ((BASE, QUOTE), (0, 0), None)
 
@@ -135,17 +141,24 @@ def create_ata(vm, payer, owner, mint):
     send(vm, payer, Instruction(ATA, b"\x01", metas), "create ATA", verbose=False)
 
 
-def run(vm, payer, coin, signers, *, trades=False):
+def run(vm, payer, coin, signers, *, trades=False, devnet_snapshot=False):
     """Continue from an all-claimed distribution using the original mint and bank."""
     original = vm.get_account(coin)
     check(unpack_from("<Q", original.data, 36)[0] == 1_000_000 * U, "expected all claims")
-    context = initialize(vm, payer, coin)
+    if devnet_snapshot:
+        check(trades, "the recorded devnet case requires signed swaps")
+        from devnet_dao import initialize as initialize_snapshot
+        from devnet_replay import load
+        context = initialize_snapshot(vm, payer, coin)
+        elf = load("conditional_vault")
+    else:
+        context = initialize(vm, payer, coin)
+        elf = (BUILD / "conditional_vault.so").read_bytes()
+        check(sha256(elf).hexdigest() == ELFS["conditional_vault"], "unexpected vault program")
     _, _, fut, sq, dao, ms, base, quote, ba, qa = context
     vault = addr(sq, b"multisig", ms, b"vault", b"\0")
     check(base == coin and vm.get_account(dao).data[326:422] == bytes(ms) + bytes(vault)
           + bytes(coin), "not the DAO's Squads vault")
-    elf = (BUILD / "conditional_vault.so").read_bytes()
-    check(sha256(elf).hexdigest() == ELFS["conditional_vault"], "unexpected vault program")
     vm.add_program(VAULT, elf)
     executor = Keypair()
     fixture_executor(vm, ms, sq, dao, executor.pubkey())
@@ -199,10 +212,20 @@ def run(vm, payer, coin, signers, *, trades=False):
         print("empty conditional accounts and synthetic TWAP observations. Only the DAO votes.")
     s1, provide = queue(context, executor, 1, vault, liquidity(vault))
     p1 = test(False, context=context, lp_signer=contributor, staker_signer=staker,
-              active_proposal=s1, prepare_vaults=prepare)
+              active_proposal=s1, prepare_vaults=prepare, typed=devnet_snapshot)
     check(units(lp) == LP and pair(lp) == (50_000 * U, 0) and pair(vault) == (0, 0)
           and vm.get_account(position(vault)) is None, "expected external first LP")
-    (b, q), fees, trader1 = approve(context, p1, s1, trades)
+    (b, q), fees, trader1 = settle(context, p1, s1, trades, typed=devnet_snapshot)
+    if devnet_snapshot:
+        logs = signed(vm, payer, "Squads rejects execution after failed decision",
+                      [provide], executor, refuse=True)
+        check(f"Program {sq} invoke [1]" in logs and f"Program {fut} invoke [2]" not in logs,
+              "refusal did not come from Squads")
+        check(units(lp) == LP and vm.get_account(position(vault)) is None
+              and pair(vault) == (0, 0) and pair(dao) == (b + fees[0], q + fees[1])
+              and vm.get_account(coin) == original, "failed decision changed custody")
+        print("PASS  no handoff, voluntary provider retains the LP, no DAO-owned second market")
+        return context, vault
     # The signed donation still contributes exactly BASE and QUOTE. Any base
     # shortfall comes only from recipient 3's remaining allocation.
     retained = (50_000 * U + b - BASE, q - QUOTE)
@@ -230,14 +253,14 @@ def run(vm, payer, coin, signers, *, trades=False):
     check(balance(who, base) == 600_000 * U and balance(p1, base) == 0, "stake not released")
     s2, redeem = queue(context, executor, 2, vault, liquidity(vault, True))
     p2 = test(False, context=context, funded_position=position(vault), staker_signer=staker,
-              active_proposal=s2, prepare_vaults=prepare)
+              active_proposal=s2, prepare_vaults=prepare, typed=devnet_snapshot)
     check(units(vault) == LP and units(lp) == 0, "second market lost DAO ownership")
     print("PASS  second decision market launched entirely from the DAO-owned LP")
     logs = signed(vm, payer, "Squads rejects redemption before approval",
                   [redeem], executor, refuse=True)
     check(f"Program {sq} invoke [1]" in logs and f"Program {fut} invoke [2]" not in logs,
           "pre-approval refusal must occur in Squads")
-    redeemed, fees, trader2 = approve(context, p2, s2, trades)
+    redeemed, fees, trader2 = settle(context, p2, s2, trades)
     logs = signed(vm, payer, "Squads redeems LP into its vault", [redeem], executor)
     check(f"Program {fut} invoke [2]" in logs and vm.get_account(s2).data[48] == 5,
           "missing Squads-signed withdrawal")

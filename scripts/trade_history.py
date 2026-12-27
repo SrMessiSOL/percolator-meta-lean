@@ -84,7 +84,7 @@ class TradeHistory:
                 held = self.amount(asset.dao_tokens[i]) + self.amount(asset.trader_tokens[i])
                 require(supply == held == backing, "conditional supply, balances or backing differ")
 
-    def verify_observations(self, before, now):
+    def verify_observations(self, before, now, *, prior_weighted=False):
         """Recompute both expected updates using pre-swap reserves and the elapsed clock."""
         after = self.vm.get_account(self.dao).data
         for off in (141, 273):
@@ -97,7 +97,12 @@ class TradeHistory:
             prior = wide(before, 48)
             step = wide(before, 64)
             obs = min(prior + step, max(prior - step, price))
-            expected = wide(before, 0) + obs * (now - last)
+            # The newer program weights elapsed time by the previous observation.
+            # Both layouts hold the pool creation time at 24 and the start delay at 96.
+            created = unpack_from("<q", before, off + 24)[0]
+            delay = unpack_from("<I", before, off + 96)[0]
+            elapsed = max(0, now - max(last, created + delay))
+            expected = wide(before, 0) + (prior if prior_weighted else obs) * elapsed
             require(unpack_from("<q", after, off + 16)[0] == now, "missing oracle update")
             require(wide(after, 0) == expected and wide(after, 48) == obs,
                     "oracle differs from the independent cumulative observation")

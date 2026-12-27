@@ -1,0 +1,9 @@
+Solana devnet, finalized slot 537565620, genesis EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG
+DIFF squads.so SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf executable v3, 1774800 bytes
+DIFF futarchy.so FUTARELBfJfQ8RDGhg1wdhddq1odMAJUePHFuBYfUxKq executable v3, 1582192 bytes
+DIFF conditional_vault.so VLTX1ishMBbcX3rdBWGssxawAo1Q2X2qxYFYqiGodVg executable v3, 519008 bytes
+OK SPL Token executable, loader checked only
+OK Associated Token executable, loader checked only
+OK Squads config PDA, owner and discriminator
+No deployment IDs assumed for local GenesisEscrow, DecisionGov or Percolator programs.
+Rent exemption for one 384-byte insured config only: 1318400 lamports

@@ -16,7 +16,7 @@ def new_mint(vm,payer):
     send(vm,payer,Instruction(TOKEN,data,[a(mint.pubkey(),'w')]),'local mint',verbose=False)
     return mint.pubkey()
 
-def initialize(vm=None,payer=None,base=None):
+def initialize(vm=None,payer=None,base=None,*,program_loader=load):
     """Create an isolated DAO or reuse a six-decimal fixed mint from local Genesis."""
     if vm is None:
         check(payer is None and base is None,'existing mint and payer require their original VM')
@@ -33,7 +33,7 @@ def initialize(vm=None,payer=None,base=None):
     fut=getkey(f,'metaOwner')
     sq=getkey(f,'squadsOwner')
     for name,key in [('squads',sq),('futarchy',fut)]:
-        vm.add_program(key,load(name))
+        vm.add_program(key,program_loader(name))
     # Synthetic global state, with a mock treasury and a local creation fee.
     conf=addr(sq,b'multisig',b'program_config')
     treasury=Pubkey.new_unique()

@@ -1,0 +1,2 @@
+PASS  offline deployment identity, ELF length, padding and chain checks
+PASS  independent TWAP accounting distinguishes previous and new observation

@@ -18,7 +18,11 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("trace", type=Path)
     cli.add_argument("--insured", action="store_true", help="use Percolator Insurance receipts")
+    cli.add_argument("--devnet-snapshot", action="store_true", help="local replay of verified devnet ELFs")
     args = cli.parse_args()
+    if args.devnet_snapshot:
+        from devnet_replay import check_dependencies
+        check_dependencies()
     check(solders.__version__ == "0.29.0", "expected solders==0.29.0")
     elf = (ROOT / "build" / "GenesisEscrow.so").read_bytes()
     check(elf[:4] == b"\x7fELF" and int.from_bytes(elf[48:52], "little") == 3,
@@ -49,14 +53,18 @@ def main():
         check(before_pool == (insured_genesis.LOCKED, insured_genesis.LOCKED, 0),
               "unresolved deposits or unexpected insurance loss")
     before = vm.get_account(coin)
-    context, _ = dao_liquidity.run(vm, payer, coin, signers, trades=True)
+    context, _ = dao_liquidity.run(vm, payer, coin, signers, trades=True,
+                                   devnet_snapshot=args.devnet_snapshot)
     check(context[0] is vm and context[6] == coin and context[7] != bank.quote and
           bank.balance(bank.auth, bank.quote) == 0 and vm.get_account(coin) == before,
           "original COIN mint must survive both markets unchanged")
     if args.insured:
         check(bank.pool_state() == before_pool, "LP or governance changed the insurance pool")
-        print("PASS  insurance cash and locked shares unchanged through both decision markets")
-    print("PASS  one bank and fixed COIN mint from Genesis to final DAO redemption")
+        print("PASS  insurance cash and locked shares unchanged through governance")
+    if args.devnet_snapshot:
+        print("PASS  one local bank and fixed COIN mint through the rejected proposal")
+    else:
+        print("PASS  one bank and fixed COIN mint from Genesis to final DAO redemption")
 
 
 if __name__ == "__main__":

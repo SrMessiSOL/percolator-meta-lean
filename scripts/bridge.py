@@ -76,10 +76,10 @@ def fresh_vm():
     set_time(vm,10000,2300)
     return vm,payer
 
-def action_fixture(vm,payer,target):
+def action_fixture(vm,payer,target,*,squads_loader=load):
     f=read_fixture()
     program=getkey(f,'program')
-    vm.add_program(getkey(f,'squadsOwner'),load('squads'))
+    vm.add_program(getkey(f,'squadsOwner'),squads_loader('squads'))
     vm.add_program(program,load('DecisionGov'))
     out=Keypair()
     create(vm,payer,out,144,program)
@@ -134,9 +134,9 @@ def execute(vm,payer,f,ms,executor,refuse=False,require_cpi=True):
     check(vm.get_account(s).data[48]==5,'Squads status did not become Executed')
     print('PASS  Squads Approved -> Executed, 144-byte proposal #7, 500 bps, slot',vm.get_clock().slot)
 
-def squads_only():
+def squads_only(*,squads_loader=load):
     vm,payer=fresh_vm()
-    f=action_fixture(vm,payer,addr(INC,b'inct',public(94),ASSETS[0]))
+    f=action_fixture(vm,payer,addr(INC,b'inct',public(94),ASSETS[0]),squads_loader=squads_loader)
     executor=Keypair()
     set_time(vm,12000,2800)
     ms=install_squads(vm,f,executor.pubkey(),active=True)
