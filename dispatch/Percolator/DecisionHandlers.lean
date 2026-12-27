@@ -20,28 +20,19 @@ def AddressChecked (address : Address) (gov : Pubkey) (c : Chain) (ms : List TxA
   byteArrayRead ix 0 ≠ VETO → ∀ x, Saw x c ms sg ix gov → MarketKey address c x
 
 private theorem receiptWrite {x : Query.Inputs (Fin count)} {w : Writes}
-    (bounds : AgaveTxBounds c ms sg ix) (saw : Saw x c ms sg ix gov)
+    (small : (x.acct receipt).data.size < 2 ^ 64) (saw : Saw x c ms sg ix gov)
     (sat : receiptSpec.Sat x receipt) (wrote : Wrote c c' gov [(x.key receipt, w.words)]) :
     WriteAt gov (x.key receipt) c c' w := by
   obtain ⟨a, get, seen, own, live⟩ := saw.account sat rfl
-  have here : c.acctOrEmpty (x.key receipt) = a := (saw.acct receipt).symm.trans seen
-  have listed : x.key receipt ∈ (ms.take count).map TxAccMeta.key := by
-    rw [saw.keys]
-    exact List.mem_ofFn.mpr ⟨receipt, rfl⟩
-  obtain ⟨m, mem, key⟩ := List.mem_map.mp listed
-  have limit := bounds.2.1 m (List.mem_of_mem_take mem)
-  rw [key, here] at limit
+  have here := TxCommitAuto.acctOrEmpty_eq get
   have exactLen : UInt64.ofNat (x.acct receipt).data.size = 144 := sat.exactSize _ rfl
-  rw [seen] at exactLen
   have size : a.data.size = 144 := by
-    have eq : a.data.size % 2 ^ 64 = 144 := congrArg UInt64.toNat exactLen
-    rwa [Nat.mod_eq_of_lt (by omega)] at eq
-  have after := wrote.written _ (List.Mem.head _) a get
+    rw [← seen, ← UInt64.toNat_ofNat_of_lt' small, exactLen]
+    rfl
   have post : c'.acctOrEmpty (x.key receipt) =
       { a with data := DslLifecycle.applyWordsBytes a.data w.words } := by
-    change c'.accts (x.key receipt) = some { a with data := afterWrites a w.words } at after
-    rw [TypedRecord.afterWrites_eq] at after
-    simp [Chain.acctOrEmpty, after]
+    rw [← TypedRecord.afterWrites_eq]
+    exact TxCommitAuto.acctOrEmpty_eq (wrote.written _ (List.Mem.head _) a get)
   constructor
   · rwa [here]
   · rw [post]; exact live
@@ -67,10 +58,12 @@ private theorem executed {α : Type} {len : UInt64} (h : UInt64 → Handler 1 (F
       ((h c.slot).compute v c.slot).eval = .ok () ∧
       WriteAt gov (x.key receipt) c c' ((h c.slot).fields 0 v c.slot ()) ∧ calls = [] := by
   obtain ⟨_, _, same, stack, now, _, none, _, _, _, _, _, _, run, rfl, rfl⟩ := ran
-  obtain ⟨_, v, new, _, saw, sat, read, computed, silent, wrote⟩ :=
+  obtain ⟨enough, v, new, _, saw, sat, read, computed, silent, wrote⟩ :=
     Handler.ran_no_call h safe bound quiet bounds same stack now none run
   cases new
-  refine ⟨_, v, saw, sat, read, computed, receiptWrite bounds saw ?_ ?_, silent⟩
+  refine ⟨_, v, saw, sat, read, computed, receiptWrite ?_ saw ?_ ?_, silent⟩
+  · exact TxCommitFrame.slot_size_lt (HandlerContract.canonical bounds gov)
+      (VerifiedHandler.prefixIndex count enough receipt)
   · rw [specs] at sat
     exact receiptSat sat
   · simpa only [List.ofFn_succ, List.ofFn_zero, target] using wrote

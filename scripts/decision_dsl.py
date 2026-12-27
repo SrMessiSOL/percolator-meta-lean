@@ -238,6 +238,17 @@ def run(candidate):
     print(f'PASS  {direct} dispatch-only records, {direct_accepted} accepted, '
           f'{direct-direct_accepted} rejected with rollback')
 
+    # Mirror vetoReadBack on the compiled adapter. Only byte 4 may change.
+    start = direct
+    for op in range(3):
+        f, receipt = action(op)
+        ballot = veto(f)
+        for pad in range(256):
+            prior = replace_byte(receipt, 7, pad)
+            case(f'veto op {op}, pad {pad}', ballot, output=prior,
+                 expect=replace_byte(prior, 4, 2), typed=True)
+    print(f'PASS  {direct-start} vetoes preserved all other bytes across all padding values')
+
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)

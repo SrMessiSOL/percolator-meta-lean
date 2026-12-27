@@ -5,3 +5,4 @@ PASS  weight and veto: 99 matching records
 PASS  rate and veto: 104 matching records
 PASS  308 direct records, 14 accepted, 294 rejected with rollback
 PASS  36 dispatch-only records, 9 accepted, 27 rejected with rollback
+PASS  768 vetoes preserved all other bytes across all padding values

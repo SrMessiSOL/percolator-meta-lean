@@ -42,7 +42,7 @@ Use a fresh program ID or separately establish that its existing records satisfy
 3. Before execution, anyone can sponsor the blank PDA using [opcode 4](README.md#wire-format). If another sponsor already reserved it, check the owner, size, balance and blank header and reuse it. The System call covers only the missing rent. There is no close or refund instruction for reserved receipts.
 4. Execute the passed action. A later veto names the original number and receipt. Its own ballot number must be higher. Applying or cancelling the change in Incentives is a separate call.
 
-The [signed replay](results/governance-scope.txt) commits a second address throughout a fresh copy of a passed decision and checks rollback. It also exercises two DAOs with proposal 7. The [direct tests](results/decision-dsl.txt) include 308 comparisons on common inputs and 36 dispatch-only cases. The [market tests](results/governance-dispatch.txt) cover all three actions and their vetoes in isolated local banks.
+The [signed replay](results/governance-scope.txt) commits a second address throughout a fresh copy of a passed decision and checks rollback. It also exercises two DAOs with proposal 7. The [direct tests](results/decision-dsl.txt) include 308 comparisons on common inputs and 36 dispatch-only cases. A further 768 vetoes exercise every value of the padding byte for each action and check the full account contents. The [market tests](results/governance-dispatch.txt) cover all three actions and their vetoes in isolated local banks.
 
 ## TWAP is separate
 
