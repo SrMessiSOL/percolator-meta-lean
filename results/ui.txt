@@ -1,0 +1,1 @@
+PASS  27783 UI combinations, 4 presets, missing stake, missing authority and reset (DOM stub)

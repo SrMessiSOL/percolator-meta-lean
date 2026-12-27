@@ -1,0 +1,5 @@
+PASS  MetaDAO #7 / Squads tx 42 -> 144-byte GovProposal, 500 bps
+PASS  model of ApplyWeight: 300 bps to 500 bps at epoch 22, reserve 7200 bps
+PASS  publication replay, application replay and application expiry rejected
+PASS  40 invalid cases rejected
+PASS  pure LeanSVM replay complete

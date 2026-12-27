@@ -1,0 +1,43 @@
+/*
+ * Minimal local check. Only requests .olean artifacts, never a native linker.
+ * Usage: node scripts/test.mjs [path-to-preexisting-pinned-lean-svm]
+ */
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const project=fileURLToPath(new URL('../',import.meta.url))
+const pin='f2dc7945dbd2af8a30c18a4a1fa6e33911d49995'
+const svm=resolve(process.argv[2] || resolve(project,'.lake/packages/lean-svm'))
+const build=resolve(project,'build/test')
+const env={...process.env,LEAN_PATH:build,LEAN_NUM_THREADS:process.env.LEAN_NUM_THREADS || '2'}
+const path=svm.replaceAll('\\','/')
+function run(bin,args,cwd=project,quiet=false) {
+  return execFileSync(bin,args,{cwd,env,encoding:'utf8',stdio:quiet?'pipe':'inherit'})
+}
+const git=(args,quiet=false)=>run('git',['-c','safe.directory='+path,...args],svm,quiet)
+if(!run('lean',['--version'],project,true).includes('version 4.36.0,')) throw Error('Use the pinned Lean 4.36.0 toolchain')
+if(!existsSync(svm) && !process.argv[2]) {
+  mkdirSync(svm,{recursive:true})
+  git(['init','--quiet'])
+  git(['fetch','--depth=1','https://github.com/aeyakovenko/lean-svm.git',pin])
+  git(['checkout','--quiet','--detach','FETCH_HEAD'])
+}
+if (git(['rev-parse','HEAD'],true).trim()!==pin || git(['status','--porcelain','--untracked-files=no'],true).trim())
+  throw Error('Expected clean, pinned lean-svm checkout')
+console.log('lean-svm '+pin)
+for(const d of ['LeanSVM','DecisionGov']) mkdirSync(resolve(build,d),{recursive:true})
+for (const m of ['Types','Sha256','Keccak256','Blake3','Ed25519','Runtime','Input']) {
+  const n='LeanSVM/'+m
+  run('lean',['-o',resolve(build,n+'.olean'),n+'.lean'],svm)
+  console.log('OK  '+n)
+}
+for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Adapter','Fixture','Replay','']) {
+  const n=m ? 'DecisionGov/'+m : 'DecisionGov'
+  run('lean',['-DwarningAsError=true','-o',resolve(build,n+'.olean'),n+'.lean'])
+  console.log('OK  '+n)
+}
+run('lean',['-DwarningAsError=true','--run','Run.lean'])
+run('lean',['-DwarningAsError=true','--run','GenesisDemo.lean'])
+run('lean',['-DwarningAsError=true','Proofs.lean'])

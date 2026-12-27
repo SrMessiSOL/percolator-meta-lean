@@ -1,0 +1,38 @@
+"""Re-run offline checks and retain fresh, human-readable per-test evidence."""
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'results'
+OUT.mkdir(exist_ok=True)
+def verify(name,command):
+    print('Running',name,flush=True)
+    env={**os.environ,'PYTHONUTF8':'1','LEAN_PATH':str(ROOT/'build'/'test')}
+    result=subprocess.run(command,cwd=ROOT,env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
+                          encoding='utf-8',errors='replace')
+    if result.returncode:
+        print(result.stdout[-2300:])
+        raise SystemExit(result.returncode)
+    (OUT/(name+'.txt')).write_text(result.stdout,encoding='utf-8')
+    print('PASS',name,flush=True)
+
+if __name__=='__main__':
+    cli=argparse.ArgumentParser()
+    cli.add_argument('--with-lean',action='store_true')
+    cli.add_argument('--with-percolator',action='store_true')
+    args=cli.parse_args()
+    if args.with_lean:
+        verify('proofs',['lean','-DwarningAsError=true','Proofs.lean'])
+        verify('replay',['lean','-DwarningAsError=true','--run','Run.lean'])
+        verify('first-deposit',['lean','-DwarningAsError=true','--run','GenesisDemo.lean'])
+    for name,file,params in [
+        ('fixtures','fixtures',[]),('direct','replay_sbf',[]),('first-lp','bootstrap',[]),
+        ('dao','create_dao',[]),('genesis','genesis_flow',[]),
+        ('signed-squads','bridge',['--through','squads']),
+        ('signed-markets','bridge',['--through','adapter'])]:
+        verify(name,[sys.executable,'-Bs','scripts/'+file+'.py',*params])
+    if args.with_percolator:
+        verify('signed-percolator',[sys.executable,'-Bs','scripts/bridge.py','--through','percolator'])

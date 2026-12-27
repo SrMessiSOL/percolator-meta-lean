@@ -1,0 +1,17 @@
+Synthetic DAO only. Fixed example ratio 10 COIN per USDC, 10000 USDC cap. Stakes excluded.
+100000 COIN, 0 settled + 0 donated USDC -> DecisionGov.Genesis.Phase.insufficientSpot
+  candidate spot 0 COIN + 0 USDC, gap 0 COIN + 10000 USDC
+  half if deposited (raw units): 0 COIN units + 0 USDC units
+  conservative deposit proposed: false
+100000 COIN, 3000 settled + 0 donated USDC -> DecisionGov.Genesis.Phase.spotOnly
+  candidate spot 30000 COIN + 3000 USDC, gap 0 COIN + 7000 USDC
+  half if deposited (raw units): 15000000000 COIN units + 1500000000 USDC units
+  conservative deposit proposed: false
+100000 COIN, 10000 settled + 0 donated USDC -> DecisionGov.Genesis.Phase.canFund
+  candidate spot 100000 COIN + 10000 USDC, gap 0 COIN + 0 USDC
+  half if deposited (raw units): 50000000000 COIN units + 5000000000 USDC units
+  conservative deposit proposed: true
+100000 COIN, 3000 settled + 7000 donated USDC -> DecisionGov.Genesis.Phase.canFund
+  candidate spot 100000 COIN + 10000 USDC, gap 0 COIN + 0 USDC
+  half if deposited (raw units): 50000000000 COIN units + 5000000000 USDC units
+  conservative deposit proposed: true

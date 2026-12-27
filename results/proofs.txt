@@ -1,0 +1,16 @@
+'DecisionGov.authorized_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.rejected_cannot_publish' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.cannot_publish_twice' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.no_late_publication' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Schedule.acceptedSchedule' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Schedule.expired' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.Bootstrap.ready_has_both_sides' depends on axioms: [propext]
+'DecisionGov.Bootstrap.conserved' depends on axioms: [propext]
+'DecisionGov.Genesis.ignores_protected' does not depend on any axioms
+'DecisionGov.Genesis.bounded' depends on axioms: [propext]
+'DecisionGov.Genesis.missing_evidence_blocks' depends on axioms: [propext]
+'DecisionGov.Genesis.planned_reserves' depends on axioms: [propext]
+'DecisionGov.Genesis.observed_ready' depends on axioms: [propext]
+'DecisionGov.TopUp.needs_extra_unit' does not depend on any axioms
+'DecisionGov.TopUp.floor_alone_rejected' does not depend on any axioms
+'DecisionGov.TopUp.shares_protected' does not depend on any axioms

@@ -1,0 +1,121 @@
+"""Check funding before versus after opening spot on a new synthetic DAO.
+
+The program config, an active Squads proposal and empty conditional vault
+accounts are local test state. All mints, LP deposits and launches use
+disposable signers and actual Solana programs inside LiteSVM.
+"""
+from struct import pack,unpack_from
+from solders.compute_budget import set_compute_unit_limit
+from solders.token.associated import get_associated_token_address as ata
+from create_dao import initialize,ATA
+from settlement import disc,VAULT
+from bridge import (Keypair,Account,Instruction,Pubkey,Transaction,FailedTransactionMetadata,
+                    SYS,TOKEN,a,addr,send,check,read)
+
+U=10**6
+
+def test(staged):
+    vm,payer,fut,sq,dao,ms,base,quote,ba,qa=initialize()
+    pk=payer.pubkey()
+    event=addr(fut,b'__event_authority')
+
+    def call(name,accounts,args=b'',signer=None,error=None):
+        ix=Instruction(fut,disc('global:'+name)+args,[*accounts,a(event),a(fut)])
+        signers=[payer] if signer is None else [payer,signer]
+        tx=Transaction.new_signed_with_payer([set_compute_unit_limit(500000),ix],pk,signers,vm.latest_blockhash())
+        check(all(tx.verify_with_results()) and len(bytes(tx))<=1232,'bad transaction')
+        before={m.pubkey:vm.get_account(m.pubkey) for m in accounts if m.is_writable and m.pubkey!=pk}
+        result=vm.send_transaction(tx)
+        if isinstance(result,FailedTransactionMetadata):
+            logs='\n'.join(result.meta().logs())
+            check(error and error in logs, f'{name}: {result.err()}\n'+logs[-1300:])
+            check(all(vm.get_account(k)==v for k,v in before.items()), 'refusal must be atomic')
+            print('PASS  expected refusal',name,error)
+            return
+        check(error is None,'expected '+str(error))
+        print('PASS ',name,result.compute_units_consumed(),'CU')
+
+    def funded(owner,mint,amount):
+        destination=ata(owner,mint)
+        metas=[a(pk,'sw'),a(destination,'w'),a(owner),a(mint),a(SYS),a(TOKEN)]
+        send(vm,payer,Instruction(ATA,b'\x01',metas),'create ATA',verbose=False)
+        if amount:
+            mint_ix=Instruction(TOKEN,pack('<BQ',7,amount),[a(mint,'w'),a(destination,'w'),a(pk,'s')])
+            send(vm,payer,mint_ix,'issue local test tokens',verbose=False)
+        return destination
+
+    def deposit(coins,cash,subsequent=False):
+        lp=Keypair()
+        key=lp.pubkey()
+        pos=addr(fut,b'amm_position',dao,key)
+        b=funded(key,base,coins)
+        q=funded(key,quote,cash)
+        accounts=[a(dao,'w'),a(key,'s'),a(b,'w'),a(q,'w'),a(pk,'sw'),a(SYS),
+                  a(ba,'w'),a(qa,'w'),a(pos,'w'),a(TOKEN)]
+        def args(max_base):
+            return pack('<QQ',cash,max_base)+int(subsequent).to_bytes(16,'little')+bytes(key)
+        if subsequent:
+            call('provide_liquidity',accounts,args(coins-1),lp,'RequireGteViolated')
+        call('provide_liquidity',accounts,args(coins),lp)
+        lpdata=vm.get_account(pos).data
+        check(lpdata[8:72]==bytes(dao)+bytes(key),'unverified LP recipient')
+        check(int.from_bytes(lpdata[72:88],'little')==cash*10**9,'unexpected LP units')
+        for k in (b,q):
+            check(unpack_from('<Q',vm.get_account(k).data,64)[0]==0,'unexpected source balance')
+        return pos
+
+    initial=3000 if staged else 10000
+    positions=[deposit(10*initial*U,initial*U)]
+    # A synthetic, active Squads proposal to isolate the actual DAO / LP logic.
+    squad,sb=Pubkey.find_program_address([b'multisig',bytes(ms),b'transaction',pack('<Q',1),b'proposal'],sq)
+    s=disc('account:Proposal')+bytes(ms)+pack('<QBqB',1,1,2300,sb)+bytes(204)
+    vm.set_account(squad,Account(9_000_000,s,sq))
+    prop=addr(fut,b'proposal',squad)
+    qid=bytes([42])*32
+    question=addr(VAULT,b'question',qid,prop,b'\2')
+    def put(key,owner,data):
+        vm.set_account(key,Account(9_000_000,data,owner))
+    put(question,VAULT,disc('account:Question')+qid+bytes(prop)+pack('<4I',2,0,0,0))
+
+    def side(mint):
+        cv,cb=Pubkey.find_program_address([b'conditional_vault',bytes(question),bytes(mint)],VAULT)
+        fail,win=[addr(VAULT,b'conditional_token',cv,bytes([i])) for i in range(2)]
+        for c in (fail,win):
+            put(c,TOKEN,pack('<I32sQBB',1,bytes(cv),0,6,1)+bytes(36))
+        put(cv,VAULT,disc('account:ConditionalVault')+bytes(question)+bytes(mint)+bytes(ata(cv,mint))
+            +pack('<I',2)+bytes(fail)+bytes(win)+pack('<BBQ',cb,6,1))
+        return cv,win,fail
+
+    bv,pbm,fb=side(base)
+    qv,pq,fq=side(quote)
+    call('initialize_proposal',[a(prop,'w'),a(squad),a(dao,'w'),a(question),a(qv),a(bv),a(pk,'s'),a(pk,'sw'),a(SYS)])
+    staker=Keypair()
+    who=staker.pubkey()
+    src=funded(who,base,100*U)
+    dst=funded(prop,base,0)
+    staked=addr(fut,b'stake',prop,who)
+    call('stake_to_proposal',[a(prop,'w'),a(dao,'w'),a(src,'w'),a(dst,'w'),a(staked,'w'),
+         a(who,'s'),a(pk,'sw'),a(TOKEN),a(ATA),a(SYS)],pack('<Q',100*U),staker)
+    outcomes=[pbm,pq,fb,fq]
+    launch=[a(prop,'w'),a(bv),a(qv),*[a(k) for k in outcomes],a(dao,'w'),a(pk,'sw'),
+            *[a(ata(dao,k),'w') for k in outcomes],a(SYS),a(TOKEN),a(ATA)]
+    if staged:
+        call('launch_proposal',launch,error='InsufficientLiquidity')
+        positions.append(deposit(70000*U+1,7000*U,True))
+    expected=(10000*U,100000*U+int(staged))
+    check(unpack_from('<2Q',vm.get_account(dao).data,109)==expected,'unexpected spot pair')
+    lp_before=[vm.get_account(p) for p in positions]
+    call('launch_proposal',launch)
+    data=vm.get_account(dao).data
+    check(data[8]==1 and vm.get_account(prop).data[52]==1,'launch did not open a proposal')
+    check(unpack_from('<2Q',data,109)==(5000*U,50000*U+int(staged)),'spot rounding')
+    for offset in (109+132,109+2*132):
+        check(unpack_from('<2Q',data,offset)==(5000*U,50000*U),'conditional reserves')
+    check(lp_before==[vm.get_account(p) for p in positions],'launch modified LP positions')
+    print('PASS  launch with',len(positions),'LP(s), raw deposits',expected,'(quote, base)')
+    print('PASS  conditional reserves 50000 COIN and 5000 USDC, extra base units left in spot:',int(staged))
+
+if __name__=='__main__':
+    for staged in [False,True]:
+        print('Two separate LPs' if staged else 'One upfront deposit')
+        test(staged)

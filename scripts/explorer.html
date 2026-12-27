@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>Genesis Lab · Percolator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f3ee;color:#172b26;font:16px/1.45 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:26px 32px}header,nav,.line,.tags{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{border-bottom:1px solid #c4cbc4;padding-bottom:16px}.mono,small,output,.cap{font:600 12px/1.45 ui-monospace,Consolas,monospace;letter-spacing:.045em}
+.logo{display:flex;align-items:center;gap:10px;font-weight:720;letter-spacing:-.04em;font-size:20px}
+.mark{background:#133d34;color:#bdf2bf;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-size:20px}
+h1{font-size:clamp(30px,4vw,50px);line-height:1.08;letter-spacing:-.05em;margin:30px 0 8px;max-width:900px}
+p{margin:0 0 14px}.sub{color:#4e625b;max-width:840px}
+nav{justify-content:flex-start;gap:6px;margin:22px 0 15px}
+button,select{font:inherit;border:1px solid #bcc7bf;background:transparent;color:inherit;border-radius:7px;padding:8px 12px;cursor:pointer;font-size:14px}
+button:hover,button.on{background:#d8ebdb;border-color:#7f9983}
+.panel{display:grid;grid-template-columns: .94fr 1.16fr;border:1px solid #d7d9d1;background:white;border-radius:18px;overflow:hidden}
+section,aside{padding:clamp(18px,3vw,32px)}section label,.control{font-size:14px;font-weight:550}
+.line{margin-bottom:8px}output{color:#134a3a;font-size:15px;letter-spacing:0}
+input{accent-color:#237056}input[type=range]{width:100%;margin:3px 0 22px;cursor:pointer}input[type=checkbox]{width:18px;height:18px;margin:0;flex-shrink:0}
+label.check{display:flex;gap:10px;margin-top:13px;align-items:center}
+select{margin:2px 0 6px;padding:7px;width:100%}section p{color:#57675f;font-size:13px;margin:4px 0 12px}
+aside{background:#112f28;color:white;display:flex;flex-direction:column;justify-content:space-between;gap:20px}
+aside small{color:#b3cec0}h2{font-size:clamp(25px,3vw,35px);letter-spacing:-.04em;line-height:1.1;margin:10px 0 12px;color:#ffe5ac}
+aside p{color:#e2eae4;font-size:15px;min-height:45px;margin-bottom:0}
+.track{height:13px;border-radius:5px;position:relative;background:#ffffff22;margin:12px 0 8px}
+#bar{height:100%;border-radius:5px;background:#98e4b3}
+#marker{position:absolute;height:23px;top:-5px;background:#fff;width:2px}
+.tags{font-size:13px;color:#c4dcd0;margin:0 0 18px}
+.stat{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;border-top:1px solid #ffffff30;padding:12px 0;flex-wrap:wrap}
+.stat strong{font-variant-numeric:tabular-nums;font-size:15px}
+.foot{margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:26px;font-size:14px;color:#495c53}
+.foot b{color:#213e33;display:block;margin-bottom:3px}.foot p{margin:0}
+footer{font-size:12px;color:#52635a;margin-top:21px;border-top:1px solid #c4cbc4;padding:13px 0}
+@media(max-width:740px){main{padding:18px 14px}.panel,.foot{grid-template-columns:1fr}.foot{gap:12px}nav{margin:14px 0}button{padding:7px 9px;font-size:13px}.stat{font-size:13px}.stat strong{font-size:14px}.logo{font-size:18px}}
+</style>
+<main>
+<header><div class="logo"><span class="mark" aria-hidden="true">G</span> Genesis Lab</div><span class="mono">PERCOLATOR / LEAN &nbsp;·&nbsp; 0.2</span></header>
+<h1>¿Alcanza para la primera propuesta?</h1>
+<p class="sub">Simulá una DAO nueva sin venta inicial. Probá cuánto COIN y USDC harían falta para abrir el mercado spot y después activar PASS y FAIL.</p>
+<nav aria-label="Escenarios de ejemplo">
+<button data-amounts="0,0">Sin USDC</button><button data-amounts="3000,0">Solo spot</button><button data-amounts="3000,7000">Con aporte voluntario</button><button data-amounts="10000,0">Genesis alcanza</button>
+</nav>
+<div class="panel">
+<section aria-label="Fondos disponibles">
+<div class="line"><label for="coin">COIN ya recibido para el pool</label><output id="nc" for="coin"></output></div>
+<input id="coin" type="range" min="0" max="100000" step="5000" value="100000">
+<div class="line"><label for="settled">Excedente disponible de Genesis</label><output id="ns" for="settled"></output></div>
+<input id="settled" type="range" min="0" max="10000" step="500" value="3000">
+<div class="line"><label for="gift">Aportes voluntarios recibidos</label><output id="ng" for="gift"></output></div>
+<input id="gift" type="range" min="0" max="10000" step="500" value="0">
+<label for="floor">Mínimo de liquidez para la decisión</label>
+<select id="floor">
+<option value="0">10.000 COIN + 1.000 USDC</option><option value="1">30.000 COIN + 3.000 USDC</option><option value="2" selected>50.000 COIN + 5.000 USDC</option>
+</select>
+<p>Son ejemplos. La DAO define los mínimos.</p>
+<label class="check"><input type="checkbox" id="auth" checked>La bóveda está autorizada y controla la posición</label>
+<label class="check"><input type="checkbox" id="stake" checked>La propuesta tiene 100 COIN en stake aparte</label>
+</section>
+<aside aria-live="polite"><div><small>RESULTADO SIMULADO</small><h2 id="title"></h2><p id="why"></p></div>
+<div>
+<div class="line"><small>USDC QUE SE PODRÍAN EMPAREJAR</small><b id="paired"></b></div>
+<div class="track"><div id="bar"></div><div id="marker"></div></div>
+<div class="tags"><span>0</span><span id="target"></span><span>10.000</span></div>
+<div class="stat"><span>Pool spot posible</span><strong id="spot"></strong></div>
+<div class="stat"><span>Mitad para PASS y FAIL</span><strong id="half"></strong></div>
+<div class="stat"><span>Falta para el mínimo</span><strong id="lack"></strong></div>
+</div></aside>
+</div>
+<div class="foot"><p><b>Cómo leer los números</b>La simulación usa 10 COIN por USDC y un tope de 10.000 USDC. La mitad de la reserva respalda los dos resultados complementarios. Se cuenta una sola vez.</p>
+<p><b>Qué queda afuera</b>El capital del seguro, los fondos comprometidos y las promesas de aporte quedan fuera del cálculo. Antes de una propuesta habría que verificar las reservas reales, la autoridad y el stake.</p></div>
+<footer>Modelo experimental · 2.583 combinaciones calculadas en Lean · MetaDAO v0.6.0 · Sin conexión a la red ni a billeteras. Este ejercicio deja abierta la fecha de inicio del mercado de perps.</footer>
+</main>
+<script>
+const rows=__LEAN_DATA__
+const el=id=>document.getElementById(id)
+const fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.')
+const pair=(c,q)=>fmt(c)+' COIN + '+fmt(q)+' USDC'
+const show=(id,text)=>el(id).textContent=text
+const buttons=Array.from(document.querySelectorAll('button'))
+function update(){
+ const [coin,settled,gift,k]=['coin','settled','gift','floor'].map(id=>+el(id).value)
+ const auth=el('auth').checked,stake=el('stake').checked
+ const [base,quote,hb,hq,bc,qc,spot,ok]=rows[(k*21+coin/5000)*41+(settled+gift)/500]
+ const needed=[2000,6000,10000][k]
+ show('nc',fmt(coin));show('ns',fmt(settled)+' USDC');show('ng',fmt(gift)+' USDC')
+ show('spot',pair(base,quote));show('half',pair(hb,hq))
+ show('lack',[bc&&fmt(bc)+' COIN',qc&&fmt(qc)+' USDC'].filter(Boolean).join(' + ')||'Nada')
+ show('paired',fmt(quote));show('target','Mínimo en spot · '+fmt(needed))
+ el('bar').style.width=(quote/100)+'%';el('marker').style.left=(needed/100)+'%'
+ const [title,why]=!auth?['Falta autorización','Los montos muestran lo que sería posible. El modelo frena el depósito hasta verificar quién firma y quién controla la posición.']:
+ !spot?['Falta una parte del par','Para abrir el pool hace falta juntar COIN y USDC bajo el mismo firmante. El capital del seguro queda separado.']:
+ !ok?['Alcanza solo para spot','La mitad de la reserva queda por debajo del mínimo. La opción conservadora espera antes de depositar.']:
+ !stake?['Falta el stake','Las reservas proyectadas alcanzan. Todavía hacen falta 100 COIN separados para la propuesta.']:
+ ['Alcanzaría para PASS y FAIL','Si las reservas se mantienen y la propuesta sigue en borrador, se cumplen los mínimos simulados.']
+ show('title',title);show('why',why);el('title').style.color=ok&&auth&&stake?'#a5eabb':'#ffe5ac'
+ for(const b of buttons){const selected=coin===100000&&k===2&&auth&&stake&&b.dataset.amounts===settled+','+gift;b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected))}
+}
+for(const b of buttons)b.onclick=()=>{
+ const [s,g]=b.dataset.amounts.split(',')
+ el('coin').value='100000';el('settled').value=s;el('gift').value=g;el('floor').value='2'
+ el('auth').checked=el('stake').checked=true;update()
+}
+document.addEventListener('input',update);update()
+</script>
+</html>

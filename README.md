@@ -1,0 +1,115 @@
+# DecisionGov for Percolator Lean
+
+Experimental adapter for **one action**. Let an existing MetaDAO v0.6.0 DAO decide how many basis points of an incentive budget to assign to a registered Percolator target. The adapter publishes a 144-byte `GovProposal` that the Percolator `ApplyWeight` instruction can read. It has no token transfers or minting instructions.
+
+Version 0.3 includes a signed LiteSVM integration test, a separate new-DAO funding test and an offline model for governance and liquidity. Start with [INTEGRATION.md](INTEGRATION.md) for results and the boundary between simulated and executed steps. No live DAO, wallet or deployment is configured.
+
+## Reproduce
+
+Use Lean 4.36.0, Node 22 or later and Git. From this directory run
+
+```sh
+node scripts/test.mjs
+```
+
+The runner fetches the pinned lean-svm sources into `.lake/packages/lean-svm` on first use. For an offline run, pass a local, clean checkout of that commit as the first argument. The test builds the seven imported LeanSVM modules and local modules under `build/test`, checks proofs and guards, and runs the adapter on mock CPI account buffers. No package installation or RPC is required with a checkout and the included fixture. A Lake project is provided for development.
+
+### Compiled adapter
+
+The included `build/DecisionGov.so` is an experimental, non-certified LeanSVM build. After `node scripts/test.mjs`, run `node scripts/compile.mjs` with the same checkout argument if applicable. This builds the compiler modules and runs the standard `compileEntrypoint` with its normal validation gates. The compiler module cache is local to `build/test`. Use a fresh unpacked copy for a clean build. The Genesis model is deliberately absent from the on-chain entrypoint.
+
+With Python 3.13 and `solders==0.29.0` in an isolated environment, run `python -B scripts/replay_sbf.py` for the direct adapter test. That test alone disables signature verification in its local VM to supply synthetic signer flags. The separate signed integration in `scripts/bridge.py` enables signature verification and uses Squads to generate the vault and ephemeral signer privileges.
+
+The measured build is 7,144 bytes, with 851 instructions and a 176-byte maximum stack frame reported by the compiler. Its SHA-256 is `b083ab5f8a6d077789d8560b59d6bb6f73ae2cb77306682d5bb391df1cf44103`. The successful test used 16,037 CU in this fixture. The seven rejection cases also passed. These numbers cover one adapter call, exclude surrounding programs and depend on the account data. See `results/direct.txt` for the exact run.
+
+### Independent checks
+
+- Run `node scripts/check-layout.mjs /path/to/percolator-lean` with the pinned commit present in Git. This compares the 12 fields, offsets, sizes and consumer reads with the original source.
+- With `@solana/web3.js@1.98.4` available to Node, run `node scripts/fixture.cjs`. The exported `buildWeightAction` constructs the inner instruction and public addresses. The self-test compiles a v0 message and verifies the saved byte vectors. The surrounding Borsh fixtures are synthetic. The helper never signs or sends a transaction.
+- After the minimal build, run `LEAN_PATH=build/test lean Proofs.lean` in a POSIX shell to list the axioms of the 16 theorems. In PowerShell use `$env:LEAN_PATH=(Resolve-Path build/test).Path` and then `lean Proofs.lean`.
+
+The validated example uses proposal 7 and Squads transaction 42. Publication at slot 12,000 emits a 500 bps weight for the configured target. In the consumer model, epoch 21 retains 300 bps and epoch 22 uses 500 bps. The example reserves 7,200 bps in total. These are test inputs only.
+
+## Genesis Lab
+
+The included browser simulation retains the v0.2 first-deposit model. For a second provider joining an existing pool, see `DecisionGov/TopUp.lean` and `results/genesis.txt`. The arithmetic for that case differs from a donation pooled before launch.
+
+Open `build/Genesis-Lab.html` locally. Its Spanish controls explore a first deposit for an independent DAO. All data stays in the browser. The page includes 2,583 results computed by Lean and independently checked by a second calculation. A single total represents both sources of eligible USDC once received. To regenerate the page after the test build, run
+
+```sh
+node scripts/explorer.mjs
+node scripts/test-explorer.mjs
+```
+
+The second command exercises the page logic in a DOM stub across 27,783 input combinations. A separate command accepts whole COIN, settled USDC and received voluntary USDC. For example, run `LEAN_PATH=build/test lean --run GenesisDemo.lean 100000 3000 7000` in a POSIX shell. In PowerShell set `$env:LEAN_PATH=(Resolve-Path build/test).Path` and run `lean --run GenesisDemo.lean 100000 3000 7000`.
+
+### Assumptions and results
+
+In this example both assets have six decimals. The test fixes ten COIN per USDC, a deposit cap of 10,000 USDC, a separate 100 COIN stake and a minimum allocation of 50,000 COIN plus 5,000 USDC for the conditional markets. These numbers illustrate the mechanism. They do not prescribe a launch price, threshold or token allocation.
+
+| Available COIN | Eligible USDC | Candidate spot pair | Half backing both outcomes | Model result |
+|---:|---:|---:|---:|---|
+| 100,000 | 0 | 0 / 0 | 0 / 0 | Missing quote |
+| 100,000 | 3,000 | 30,000 / 3,000 | 15,000 / 1,500 | Spot possible, 7,000 USDC short for the decision |
+| 100,000 | 10,000 | 100,000 / 10,000 | 50,000 / 5,000 | Meets reserve test |
+| 100,000 | 3,000 + 7,000 received | 100,000 / 10,000 | 50,000 / 5,000 | Same result after delivery |
+
+`Genesis.lean` models the first deposit only. It uses integer lots, caps both sides by available funds, and rounds the number of required lots up. `assess` reports what the balances would support. `planDeposit` is a conservative optional policy that waits when only spot is feasible. It has no control over the opening of the perpetuals market. A subsequent proposal needs independent observation of the pool, stake, DAO and draft status. The model does not cover trading, price impact, token fees, subsequent deposits or market quality.
+
+Balances must be disjoint, settled, already spendable and earmarked for this LP. Only a claimed COIN allocation and actually available quote count. Insurance principal, outstanding liabilities, unrealized surplus and pledges have no influence on the plan. The model proves this property of the supplied fields. It cannot establish their provenance. It never assumes that Genesis produces excess cash or permits redirecting it. No second token is required by the existing-DAO adapter.
+
+### What remains open
+
+- Who may sign the first deposit before a proposal can pass, and when does this authority expire?
+- Who owns the resulting position, and are voluntary contributions donations or redeemable LP shares? The demo models donations already received by the DAO.
+- If the pool is too small, should perps open under fixed parameters, or wait? Who sets the depth and stake floors? Keep this decision separate from the arithmetic.
+- Evidence flags simulate verified facts. A production integration must establish each one from authenticated accounts, including the same provider on both assets and control of the position. The adapter does not execute this funding plan.
+
+### Why these distinctions matter
+
+In the pinned [launchpad](https://github.com/metaDAOproject/programs/blob/2671486a2ee34f11c7e55c0b2042c7185c7ed27f/programs/launchpad/src/instructions/complete_launch.rs#L303-L320), one fifth of the final raise, rounded down, goes to the futarchy AMM. The [launch signer](https://github.com/metaDAOproject/programs/blob/2671486a2ee34f11c7e55c0b2042c7185c7ed27f/programs/launchpad/src/instructions/complete_launch.rs#L492-L525) supplies the assets and requests the Squads vault as position authority. The [provider instruction](https://github.com/metaDAOproject/programs/blob/2671486a2ee34f11c7e55c0b2042c7185c7ed27f/programs/futarchy/src/instructions/provide_liquidity.rs#L117-L136) writes the provider key to the position. Our conservative scenario assumes a DAO vault capable of signing directly and requires both identities to match. This route is hypothetical. We have not established that it is available on a live deployment.
+
+The first deposit requires at least 100,000 quote base units in this source version. [Proposal launch](https://github.com/metaDAOproject/programs/blob/2671486a2ee34f11c7e55c0b2042c7185c7ed27f/programs/futarchy/src/instructions/launch_proposal.rs#L86-L106) halves both spot balances, rounding down, before checking the configured minimums. The [launchpad sets both minimums to zero](https://github.com/metaDAOproject/programs/blob/2671486a2ee34f11c7e55c0b2042c7185c7ed27f/programs/launchpad/src/instructions/complete_launch.rs#L400-L404). Our preflight requires at least one raw unit of each asset even in that case. Passing a configured minimum says nothing about whether depth is economically adequate.
+
+## Authorization and effects
+
+1. A new Percolator incentive configuration would bind `govProgram` to the adapter program and `govRealm` to the DAO address. The DAO can use its own governance token. The distributor retains its separate mint requirements. Existing configurations that trust another program do not switch automatically.
+2. The proposal fixes an output account, a registered incentive target, the new weight and an exclusive publication deadline in slots. The 144-byte output must already be allocated, have a positive balance, be owned by the adapter, and have a zero header. Use a fresh rent-exempt account per proposal.
+3. MetaDAO runs the decision markets and computes the outcome. The adapter accepts the recorded `Passed` result only. It never accepts a price or an outcome supplied as instruction data. During the Squads CPI, the Squads proposal must still be `Approved`, with exactly one approval by that DAO. The transaction-specific ephemeral signer and vault zero must both sign.
+4. The adapter checks PDAs and the single instruction recorded in the Squads vault transaction. It writes one passed weight proposal. The proposal ID is the MetaDAO proposal number, distinct from the Squads transaction index. It uses the CPI slot as the start of the application window. It never treats a Unix timestamp as a Solana slot. The `snapshotSupply` and `yesVotes` fields are zero because this path uses decision markets.
+5. Percolator's existing op 12 is a **separate** instruction. It must be submitted before the application deadline with the correct target, configuration, payer and unused applied-proposal PDA. It has its own capacity, ordering and delayed-activation checks. Publication can succeed while application is refused. The adapter does not create that PDA or modify an incentive account. There is no adapter veto or proposal cleanup in this version.
+
+## Wire format
+
+The six account metas are ordered as follows.
+
+| # | Account | Role |
+|---|---|---|
+| 0 | V | Squads vault 0, signer |
+| 1 | E | Squads ephemeral signer 0 for T, signer |
+| 2 | F | MetaDAO proposal, 354 bytes, read only |
+| 3 | S | Squads proposal, read only |
+| 4 | T | Squads vault transaction, 391 bytes, read only |
+| 5 | P | Fresh adapter-owned proposal, writable |
+
+Instruction data is exactly 49 bytes. Byte 0 is 1. Bytes 1–32 identify the **IncentiveTarget account**, bytes 33–40 hold the unsigned weight in basis points (0–10,000), and bytes 41–48 hold the first invalid publication slot. The integers are little-endian.
+
+This profile accepts only the stored, direct Squads message with static keys `[V,E,P,adapter,F,S,T]`, two signers, one writable signer, one writable non-signer, one instruction at program index 3, account indexes `[0,1,4,5,6,2]`, one ephemeral signer, and no address lookups. The stored Borsh layout differs from the compact create-transaction instruction. Other layouts are deliberately out of scope.
+
+## Test boundaries
+
+- `Adapter.lean` is the LeanSVM entrypoint. `Policy.lean` proves checks on the decision predicate. Those proofs do not establish the origin of arbitrary buffers or correctness of a compiled binary.
+- `Wire.lean` encodes and decodes the published format. `Schedule.lean` independently models the arithmetic and deadlines of the pinned consumer. The replay marker is modeled for one specific pair of config and proposal. This pure model runs independently of the optional integration with the compiled consumer.
+- `Replay.lean` passes serialized input through the entrypoint, compares the output byte-for-byte and exercises failure cases. The fixture emulates the state **during** the authorized call and assumes runtime-provided signer flags and ownership. It does not create a live proposal or settle markets.
+- `Bootstrap.lean` is a separate liquidity preflight. It halves actual spot reserves, checks stake and configured minima, and also requires both sides to be positive even when the configured minima are zero. Its shortfall is in raw units. It neither raises funds nor authorizes a Genesis handoff. Genesis allocations and voluntary contributions count only after liquidity reaches the pool. The insurance fund is never an input.
+
+## Before integration
+
+Before a live deployment, compare program identities and binaries, test the configured executor and proposal accounts, and review the slot window, veto rules, rent funding and cleanup. The local tests assume the decision DAO has the intended members and permissions. A DAO launch still needs a policy for who controls the first LP position and what happens if funding falls short.
+
+## Source pins
+
+- [Percolator proposal layout](https://github.com/aeyakovenko/percolator-lean/blob/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/Percolator/Governance/Impl/Layout.lean) and [ApplyWeight](https://github.com/aeyakovenko/percolator-lean/blob/8504f03c9fceba94c1f2bf6dcb0d2b74b3236329/Percolator/Incentives/Impl/ApplyWeight.lean)
+- [LeanSVM](https://github.com/aeyakovenko/lean-svm/tree/f2dc7945dbd2af8a30c18a4a1fa6e33911d49995)
+- [MetaDAO v0.6.0](https://github.com/metaDAOproject/programs/tree/2671486a2ee34f11c7e55c0b2042c7185c7ed27f/programs/futarchy/src) · `FUTARELBfJfQ8RDGhg1wdhddq1odMAJUePHFuBYfUxKq`
+- [Squads v4](https://github.com/Squads-Protocol/v4/tree/6d5235da621a2e9b7379ea358e48760e981053be/programs/squads_multisig_program/src) · `SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf`

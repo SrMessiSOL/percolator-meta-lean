@@ -1,0 +1,65 @@
+// Local clean-source build, separate from the upstream worktrees.
+const fs=require('node:fs'),path=require('node:path')
+const {spawn,execFileSync}=require('node:child_process')
+const base=path.resolve(__dirname,'..')
+const cache=path.join(base,'build','test')
+const root=path.resolve(process.argv[2]||path.join(base,'..','upstream'))
+const svm=path.resolve(process.argv[3]||path.join(base,'..','lean-svm'))
+const check=(cwd,ref)=>{
+  const git=(args)=>execFileSync('git',['-c','safe.directory='+cwd.replaceAll('\\','/'),...args],{cwd,encoding:'utf8'}).trim()
+  if(git(['rev-parse','HEAD'])!==ref||git(['status','--porcelain','--untracked-files=no']))throw Error('wrong pin or changes: '+cwd)
+}
+check(root,'8504f03c9fceba94c1f2bf6dcb0d2b74b3236329')
+check(svm,'f2dc7945dbd2af8a30c18a4a1fa6e33911d49995')
+const mods=new Map()
+function walk(name){
+  if(mods.has(name))return
+  const f=name.split('.').join('/')
+  const cwd=name.startsWith('LeanSVM')?svm:root
+  const src=fs.readFileSync(path.join(cwd,f+'.lean'),'utf8')
+  const deps=[...src.matchAll(/^(?:public\s+)?import\s+((?:LeanSVM|Percolator)(?:\.[\w.]+)?)/gm)].map(x=>x[1])
+  const out=path.join(cache,f+'.olean')
+  mods.set(name,{name,cwd,f,out,deps,done:fs.existsSync(out)&&fs.statSync(out).size>0})
+  deps.forEach(walk)
+}
+walk('Percolator.IncentivesModule')
+const list=[...mods.values()]
+let done=list.filter(x=>x.done).length
+const run=(args,cwd)=>new Promise((resolve,reject)=>{
+  const sub=spawn('lean',args,{cwd,stdio:'inherit',env:{...process.env,LEAN_PATH:cache,LEAN_NUM_THREADS:'1'}})
+  sub.on('error',reject)
+  sub.on('exit',code=>code===0?resolve():reject(Error('Lean failed: '+args.at(-1)+' ('+code+')')))
+})
+const free=()=>{const s=fs.statfsSync(base);return s.bsize*s.bavail}
+const tick=()=>new Date().toISOString().slice(11,19)
+async function build(){
+  console.log(tick(),done,'of',list.length,'cached, free',free())
+  const jobs=new Set()
+  const max=Math.min(2,Math.max(1,Number(process.env.LEAN_JOBS||1)))
+  while(done<list.length){
+    const ready=list.filter(m=>!m.done&&!m.busy&&m.deps.every(d=>mods.get(d).done))
+    for(const m of ready.slice(0,max-jobs.size)){
+      // Avoid concurrent memory spikes and give the OS a chance to reclaim scratch space.
+      for (let tries=0;free()<600000000 && tries<12;tries++)
+        await new Promise(resolve=>setTimeout(resolve,5000))
+      if(free()<600000000)throw Error('Low disk space, rerun to resume')
+      fs.mkdirSync(path.dirname(m.out),{recursive:true})
+      m.busy=true
+      console.log(tick(),'starting',m.name)
+      const job=run(['-o',m.out,m.f+'.lean'],m.cwd).then(()=>{
+        jobs.delete(job);m.done=true
+        console.log(tick(),++done,'/',list.length,m.name,'free',free())
+      })
+      jobs.add(job)
+    }
+    if(!jobs.size)throw Error('Import cycle')
+    await Promise.race(jobs)
+  }
+  await run(['--run','scripts/emit-incentives.lean'],base)
+  const entry=JSON.parse(fs.readFileSync(path.join(root,'programs.json'),'utf8')).find(x=>x.file==='incentives_module.so')
+  const elf=fs.readFileSync(path.join(base,'build',entry.file))
+  const hash=require('node:crypto').createHash('sha256').update(elf).digest('hex')
+  if(hash!==entry.sha256||elf.length!==entry.size)throw Error('ELF differs from programs.json: '+hash)
+  console.log('Matched pinned Incentives program:',hash)
+}
+build().catch(e=>{console.error(e);process.exitCode=1})

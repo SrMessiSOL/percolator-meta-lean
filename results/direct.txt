@@ -1,0 +1,11 @@
+Offline LiteSVM, sigverify OFF, synthetic signer flags, direct calls only. No Squads CPI, MetaDAO or Percolator execution.
+DecisionGov.so 7144 bytes, sha256=b083ab5f8a6d077789d8560b59d6bb6f73ae2cb77306682d5bb391df1cf44103
+  GovProposal 144 bytes, id=7, weight=500 bps, slot=12000
+PASS  approved: published, 16037 CU
+PASS  repeat against published account: rejected (InstructionErrorFieldless.InvalidAccountData), 395 CU
+PASS  FAIL outcome: rejected (InstructionErrorFieldless.InvalidAccountData), 390 CU
+PASS  untrusted proposal owner: rejected (InstructionErrorFieldless.InvalidAccountData), 156 CU
+PASS  missing vault signer flag: rejected (InstructionErrorFieldless.MissingRequiredSignature), 102 CU
+PASS  missing ephemeral signer flag: rejected (InstructionErrorFieldless.MissingRequiredSignature), 105 CU
+PASS  weight differs from recorded action: rejected (InstructionErrorFieldless.InvalidAccountData), 720 CU
+PASS  deadline reached: rejected (InstructionErrorFieldless.InvalidAccountData), 399 CU
