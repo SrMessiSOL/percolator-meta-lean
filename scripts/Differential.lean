@@ -6,6 +6,7 @@ import DecisionGov.Rewards
 import DecisionGov.Twap
 import DecisionGov.PoolMath
 import DecisionGov.Auction
+import DecisionGov.BookWire
 open DecisionGov
 
 private def opt (x : Option Nat) : String := x.map toString |>.getD "-"
@@ -21,6 +22,20 @@ private def ord : Ordering → String
 
 open Subledger PoolMath in
 def main : IO Unit := do
+  let mut book : ByteArray := ⟨Array.replicate 5996 90⟩
+  for i in [:32] do
+    let off := BookWire.slotOff i
+    for v in ([0,1,255,2^64-1,2^64,2^127,2^128-1] : List Nat) do
+      let some updated := BookWire.bookWrU128 book (off+98) v | throw (IO.userError "write")
+      book := updated
+      let some key := BookWire.bookRdKey book (off+96) | throw (IO.userError "key")
+      let full := opt (BookWire.bookRdU128 book (off+98))
+      let high := opt (BookWire.bookRdU64 book (off+106))
+      let rawKey := String.intercalate "," (key.data.toList.map toString)
+      IO.println s!"{off} {full} {high} {opt (BookWire.asU64 v)} {rawKey}"
+  for a in ([1,2,3,7,123456789,2^62,2^64-1] : List Nat) do
+    for b in ([1,2,3,7,2^63,2^64-1] : List Nat) do
+      IO.println (opt (BookWire.gcdU64 a.toUInt64 b.toUInt64))
   for t in [:256] do IO.println (Controller.adminTagAllowed t.toUInt8)
   for n in [:301] do IO.println s!"{supportedPoolSize n} {supportedPositionSize n}"
   for a in ([0,1,2,19,20,2^20-1,2^20,2^39,2^40-1,2^40,2^64-1] : List Nat) do

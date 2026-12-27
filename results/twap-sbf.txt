@@ -1,0 +1,31 @@
+Twap.so  7120 bytes  sha256=aa7ecac6cbd2339942a66077f7524b75dc7a8e39c2bae00e5101ab84d6edd440
+PASS  Squads queues vault transaction (23518 CU)
+PASS  Squads opens proposal (12954 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (47683 CU)
+PASS  stake_to_proposal (44231 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (61515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 152143-301665 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 213918 CU
+PASS  Squads executes TWAP (23644 CU)
+PASS  eight signed swaps -> MetaDAO -> Squads -> TWAP floor applied
+Twap.so  7120 bytes  sha256=aa7ecac6cbd2339942a66077f7524b75dc7a8e39c2bae00e5101ab84d6edd440
+PASS  Squads queues vault transaction (23518 CU)
+PASS  Squads opens proposal (12954 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 55826 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (44683 CU)
+PASS  stake_to_proposal (41231 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (61515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 152147-301661 CU per swap, TWAPs 1021139918845 / 1057312494752
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy FAIL: observed TWAP 1021139918845 vs 1057312494752 + 300 bps, Squads status 1, 201993 CU
+PASS  execution refused (15232 CU)
+PASS  eight signed swaps -> MetaDAO -> Squads -> TWAP floor unchanged after rejection
+PASS  53 Squads proposals covering tags 2, 4, 6 and 12, plus an ordinary signer refusal

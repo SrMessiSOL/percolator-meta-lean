@@ -3,7 +3,8 @@ import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import assert from 'node:assert/strict'
 const repo = resolve(process.argv[2] || '../percolator-lean')
-const rev = '8504f03c9fceba94c1f2bf6dcb0d2b74b3236329'
+const current = process.argv.includes('--dispatch')
+const rev = current ? 'f13fe87c8ec181dae717e2c262d80cbbc3b2a324' : '8504f03c9fceba94c1f2bf6dcb0d2b74b3236329'
 const read = file => execFileSync('git',
   ['-c','safe.directory='+repo.replaceAll('\\','/'),'show',rev+':Percolator/'+file+'.lean'],
   {cwd:repo,encoding:'utf8'})
@@ -35,5 +36,6 @@ for (const [name, kind] of [['AddTarget',0],['ApplyWeight',1],['ApplyRate',2]]) 
   assert.ok(spec.includes('GovProposal.q.actionKind prop) == '+kind))
 }
 assert.equal(spec.split('GovProposal.q.passed prop) == 2').length-1,3)
-assert.match(read('GovernanceModule'),/def entrypoint \(input : Ptr\) \(s : SvmState\) : UInt64 × SvmState/)
+if (current) assert.match(read('GovernanceModule'),/def dispatch \(input : Ptr\) : SolanaM Unit/)
+else assert.match(read('GovernanceModule'),/def entrypoint \(input : Ptr\) \(s : SvmState\) : UInt64 × SvmState/)
 console.log('PASS  upstream '+rev+' / 12 GovProposal fields, 144 bytes, 3 actions, 3 veto consumers')

@@ -63,6 +63,27 @@ for path, names in wanted.items():
         code = 'mod twap { use super::{Amount,Slot};\n' + code + '\n}'
     if path == 'twap-program/src/lib.rs':
         code = 'mod auction { use super::{opt,pair,ProgramError};\n' + code + """
+const BOOK_HEADER:usize = 300;
+const SLOT_SIZE:usize = 178;
+struct Pubkey([u8;32]);
+impl Pubkey { fn new_from_array(data:[u8;32]) -> Self { Self(data) } }
+pub fn book_tests() {
+    let mut bytes = vec![0x5a; BOOK_HEADER+32*SLOT_SIZE];
+    for i in 0..32 {
+        let off = slot_off(i);
+        for v in [0u128,1,255,u64::MAX as u128,1<<64,1<<127,u128::MAX] {
+            book_wr_u128(&mut bytes,off+98,v);
+            let key = book_rd_key(&bytes,off+96).0;
+            println!("{} {} {} {} {}",off,book_rd_u128(&bytes,off+98),book_rd_u64(&bytes,off+106),
+                super::opt64(as_u64(v).ok()),key.iter().map(|b|b.to_string()).collect::<Vec<_>>().join(","));
+        }
+    }
+    for a in [1u64,2,3,7,123456789,1<<62,u64::MAX] {
+        for b in [1u64,2,3,7,1<<63,u64::MAX] {
+            println!("{}",gcd_u64(a,b));
+        }
+    }
+}
 pub fn emit(t:u128,b:u128,d:u128) {
     let x=b as u64 as u128;
     let y=d as u64 as u128;
@@ -75,6 +96,7 @@ pub fn emit(t:u128,b:u128,d:u128) {
 source = preamble + """
 fn opt(x: Option<u128>) -> String { x.map_or("-".to_string(), |v|v.to_string()) }
 fn main() {
+    auction::book_tests();
     for t in 0..=255 { println!("{}", admin_tag_allowed(t)); }
     for n in 0..=300 {
         println!("{} {}",supported_pool_size(n),supported_position_size(n));
@@ -137,8 +159,11 @@ rs.write_text(source, encoding='utf-8')
 binary = out/('reference.exe' if os.name=='nt' else 'reference')
 run(['rustc','--edition=2021','-C','overflow-checks=yes',str(rs),'-o',str(binary)],check=True)
 rust = check_output([str(binary)],text=True).splitlines()
-lean = check_output(['lean','-DwarningAsError=true','--run','scripts/Differential.lean'],cwd=ROOT,
-                    env={**os.environ,'LEAN_PATH':str(ROOT/'build/test')},text=True).splitlines()
+report = run(['lean','-DwarningAsError=true','--run','scripts/Differential.lean'],cwd=ROOT,
+             env={**os.environ,'LEAN_PATH':str(ROOT/'build/test')},text=True,capture_output=True)
+if report.returncode:
+    raise SystemExit((report.stdout+report.stderr)[-2400:])
+lean = report.stdout.splitlines()
 if not rust or rust != lean:
     raise SystemExit('\n'.join(list(unified_diff(rust,lean,'rust','lean'))[:24]))
 print(f"PASS  {len(parts)} Rust functions from {PIN}, {len(rust)} matching output rows")

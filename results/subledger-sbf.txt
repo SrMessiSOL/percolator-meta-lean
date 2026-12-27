@@ -1,0 +1,4 @@
+Subledger.so  6264 bytes  sha256=fd72c168198062b45f2fd4400fdd3b0082a08af1e59d7ed8c6986d888cbd9310
+PASS  225 signed assertions, all seven canonical pool seed schemes and both claims policies
+PASS  40 lock cases, signed by owner and authority, byte-exact writes and rejection rollback
+PASS  legacy 96-byte position accepts the instruction but stores no vote lock

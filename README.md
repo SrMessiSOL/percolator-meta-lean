@@ -1,13 +1,25 @@
 # Percolator Meta Lean
 
-**v0.8.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
+**v0.9.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
 
 - **New DAO.** [Genesis](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens MetaDAO decision markets in LiteSVM.
 - **Existing DAO.** A MetaDAO decision can add an incentive target, change a target’s weight or change the mint rate. A later decision can veto a pending change. [Integration tests](INTEGRATION.md) cover all three actions and their veto paths in isolated LiteSVM banks.
 
 Insured Genesis uses Percolator's full Core program. A ballot records nominal deposits into the [insurance pool](INSURANCE.md). A withdrawal pays the value of the receipt, which can fall to zero. All tokens and signers are disposable. No programs were deployed and no transaction was sent to a public network.
 
-The [porting inventory](PORTING.md) maps the pinned Rust sources to Lean and identifies missing coverage. The models include Genesis accounting, rewards, TWAP calculations, bid handling and instruction formats. Model coverage alone does not establish on-chain behavior.
+The [function inventory](PORTING.md) covers all 431 Rust functions outside tests. Of these, 47 have been run directly against Lean on finite test inputs. The remaining links lead to models or partial implementations. Matching a function to a model does not establish program equivalence.
+
+### Original program instructions
+
+Three new Lean programs implement selected instructions from the Rust repository. They run in a local bank with initialized fixture accounts. [Runtime coverage and reproduction](RUNTIME.md) document what each test establishes.
+
+| Program | Signed execution | Boundary |
+|---|---|---|
+| [Subledger](DecisionGov/SubledgerProgram.lean) | Vote lock and unlock, principal present or cleared | Legacy 96-byte positions cannot retain a lock. |
+| [TWAP](DecisionGov/TwapProgram.lean) | Set auction share, principal floor, bid reserve or bid fee through Squads | The first two decision-market tests use a separate bank for each outcome. |
+| [Market Controller](DecisionGov/MarketProgram.lean) | Forward InitMarket with controller and market signatures | The test callee records its inputs and can reject. A v16 market is not created. |
+
+The [governance test](INTEGRATION.md) also supports the `dispatch` ABI in Percolator Lean at `f13fe87`. It builds the decision producer and the original Incentives consumer in a separate directory. The original four-program profile remains available for regression tests.
 
 ### Trading after Genesis
 
@@ -19,9 +31,9 @@ We replayed the same eight signed swaps under two sets of rules. The first propo
 
 ### What is written in Lean?
 
-Both programs in this project, [GenesisEscrow](DecisionGov/Insured.lean) and [DecisionGov](Percolator/GovernanceModule.lean), compile from Lean 4 to sBPF v3 with LeanSVM. The models, proofs and compiler entrypoints are Lean too. Node.js runs the builds, Python drives signed transactions in LiteSVM, and the local explorer uses HTML and JavaScript. MetaDAO, Squads and SPL Token run as external programs. The tests load the complete Lean Core and Insurance programs from the pinned Percolator revision. Only a subset of the available instructions is exercised.
+[GenesisEscrow](DecisionGov/Insured.lean) and [DecisionGov](Percolator/GovernanceModule.lean) compile from Lean 4 to sBPF v3 with LeanSVM. The models, proofs and compiler entrypoints are Lean too. Node.js runs the builds, Python drives signed transactions in LiteSVM, and the local explorer uses HTML and JavaScript. MetaDAO, Squads and SPL Token run as external programs. The tests load the complete Lean Core and Insurance programs from the pinned Percolator revision. Only a subset of the available instructions is exercised.
 
-The [verification workflow](.github/workflows/verify.yml) rebuilds both programs from Lean and compares the resulting binaries byte for byte to the committed files. The integration tests load separate pinned Percolator binaries and external fixtures. [Rebuild instructions](INSURANCE.md#reproduce) cover Core and Insurance. A separate [workflow](.github/workflows/rebuild-core.yml) rebuilds Core and checks it against Percolator’s manifest.
+The [verification workflow](.github/workflows/verify.yml) rebuilds all six checked-in binaries from Lean and compares the resulting binaries byte for byte to the committed files. The integration tests load separate pinned Percolator binaries and external fixtures. [Rebuild instructions](INSURANCE.md#reproduce) cover Core and Insurance. A separate [workflow](.github/workflows/rebuild-core.yml) rebuilds Core and checks it against Percolator’s manifest.
 
 ## Genesis and DAO-owned liquidity
 
@@ -61,7 +73,7 @@ The included `build/DecisionGov.so` is an experimental, non-certified LeanSVM bu
 
 With Python 3.13 and `solders==0.29.0` in an isolated environment, run `python -B scripts/replay_sbf.py` for the direct adapter test. That test alone disables signature verification in its local VM to supply synthetic signer flags. The separate signed integration in `scripts/bridge.py` enables signature verification and uses Squads to generate the vault and ephemeral signer privileges.
 
-The v0.8.0 adapter is 9,480 bytes. The compiler reports 1,143 instructions and a 184-byte stack frame. Its SHA-256 is `1f03a788fe06ad102c9d5923ed0bbe62f1e7751defba2783445bf3a7cdb2aa6d`. The profile builder checks this digest and verifies the other three programs against the pinned upstream manifest.
+The original entrypoint build of the adapter is 9,480 bytes. The compiler reports 1,143 instructions and a 184-byte stack frame. Its SHA-256 is `1f03a788fe06ad102c9d5923ed0bbe62f1e7751defba2783445bf3a7cdb2aa6d`. The profile builder checks this digest and verifies the other three programs against the pinned upstream manifest.
 
 ### Independent checks
 

@@ -2,29 +2,36 @@
 const fs=require('node:fs'),path=require('node:path')
 const {spawn,execFileSync}=require('node:child_process')
 const base=path.resolve(__dirname,'..')
-const cache=path.join(base,'build','test')
+const current=process.argv.includes('--dispatch')
+const cache=path.join(base,'build',current?'dispatch-cache':'test')
 const root=path.resolve(process.argv[2]||path.join(base,'..','upstream'))
 const svm=path.resolve(process.argv[3]||path.join(base,'..','lean-svm'))
 const check=(cwd,ref)=>{
   const git=(args)=>execFileSync('git',['-c','safe.directory='+cwd.replaceAll('\\','/'),...args],{cwd,encoding:'utf8'}).trim()
   if(git(['rev-parse','HEAD'])!==ref||git(['status','--porcelain','--untracked-files=no']))throw Error('wrong pin or changes: '+cwd)
 }
-check(root,'8504f03c9fceba94c1f2bf6dcb0d2b74b3236329')
-check(svm,'f2dc7945dbd2af8a30c18a4a1fa6e33911d49995')
+check(root,current?'f13fe87c8ec181dae717e2c262d80cbbc3b2a324':'8504f03c9fceba94c1f2bf6dcb0d2b74b3236329')
+check(svm,current?'dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5':'f2dc7945dbd2af8a30c18a4a1fa6e33911d49995')
 const mods=new Map()
 function walk(name){
   if(mods.has(name))return
   const f=name.split('.').join('/')
-  const cwd=name.startsWith('LeanSVM')?svm:root
+  const local=current && (name.startsWith('DecisionGov.') || name==='Percolator.GovernanceModule')
+  const cwd=local?base:name.startsWith('LeanSVM')?svm:root
   const src=fs.readFileSync(path.join(cwd,f+'.lean'),'utf8')
-  const deps=[...src.matchAll(/^(?:public\s+)?import\s+((?:LeanSVM|Percolator)(?:\.[\w.]+)?)/gm)].map(x=>x[1])
+  const deps=[...src.matchAll(/^(?:public\s+)?import\s+((?:LeanSVM|Percolator|DecisionGov)(?:\.[\w.]+)?)/gm)].map(x=>x[1])
   const out=path.join(cache,f+'.olean')
-  mods.set(name,{name,cwd,f,out,deps,done:fs.existsSync(out)&&fs.statSync(out).size>0})
+  mods.set(name,{name,cwd,f,out,deps,done:!local&&fs.existsSync(out)&&fs.statSync(out).size>0})
   deps.forEach(walk)
 }
 const insurance = process.argv.includes('--insurance')
 const core = process.argv.includes('--core')
-if (insurance && core) throw Error('Build one program at a time')
+if (Number(insurance)+Number(core)+Number(current)>1) throw Error('Build one profile at a time')
+if(current) {
+  walk('LeanSVM.Compiler.Driver')
+  walk('LeanSVM.SBPF.ElfReadback')
+  walk('Percolator.GovernanceModule')
+}
 const moduleName = core ? 'Core' : insurance ? 'Insurance' : 'Incentives'
 const file = core ? 'percolator.so' : moduleName.toLowerCase()+'_module.so'
 walk(core ? 'Percolator.Core.Program' : 'Percolator.' + moduleName + 'Module')
@@ -65,9 +72,23 @@ async function build(){
     await Promise.race(jobs)
   }
   if (process.argv.includes('--modules-only')) return
-  await run(['--run','scripts/emit-incentives.lean',moduleName],base)
-  const entry=JSON.parse(fs.readFileSync(path.join(root,'programs.json'),'utf8')).find(x=>x.file===file)
-  const elf=fs.readFileSync(path.join(base,'build',entry.file))
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,'programs.json'),'utf8'))
+  const entry=manifest.find(x=>x.file===file)
+  const output=current?path.join(base,'build','dispatch-profile'):path.join(base,'build')
+  if(current) {
+    const gov=manifest.find(x=>x.file==='governance_module.so')
+    if(gov.entry!=='Percolator.GovernanceModule.dispatch'||entry.entry!=='Percolator.Incentives.entry')
+      throw Error('Upstream entry does not match dispatch profile')
+    execFileSync(process.execPath,['scripts/check-layout.mjs',root,'--dispatch'],{cwd:base,stdio:'inherit'})
+    fs.mkdirSync(output,{recursive:true})
+    await run(['--run','scripts/emit.lean','dispatch'],base)
+    const produced=fs.readFileSync(path.join(output,gov.file))
+    const digest=require('node:crypto').createHash('sha256').update(produced).digest('hex')
+    if(digest!=='f207796b25170c64d6abce56cc42653cc1050d746bfae73d02d9ef36440452df')
+      throw Error('Unexpected decision producer: '+digest)
+  }
+  await run(['--run','scripts/emit-incentives.lean',current?'Dispatch':moduleName],base)
+  const elf=fs.readFileSync(path.join(output,entry.file))
   const hash=require('node:crypto').createHash('sha256').update(elf).digest('hex')
   if(hash!==entry.sha256||elf.length!==entry.size)throw Error('ELF differs from programs.json: '+hash)
   console.log('Matched pinned '+moduleName+' program:',hash)

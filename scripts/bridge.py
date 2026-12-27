@@ -76,11 +76,11 @@ def fresh_vm():
     set_time(vm,10000,2300)
     return vm,payer
 
-def action_fixture(vm,payer,target,*,squads_loader=load):
+def action_fixture(vm,payer,target,*,squads_loader=load,gov_loader=load):
     f=read_fixture()
     program=getkey(f,'program')
     vm.add_program(getkey(f,'squadsOwner'),squads_loader('squads'))
-    vm.add_program(program,load('DecisionGov'))
+    vm.add_program(program,gov_loader('DecisionGov'))
     out=Keypair()
     create(vm,payer,out,144,program)
     f['output']=bytes(out.pubkey())
@@ -200,8 +200,8 @@ def mint_setup(vm,payer,cfg):
     check(data[44:50]==bytes([6,1,0,0,0,0]),'mint not initialized')
     return mint.pubkey(),auth
 
-def setup_inc(vm,payer,cfg,f):
-    vm.add_program(INC,load('incentives_module'))
+def setup_inc(vm,payer,cfg,f,*,consumer_loader=load):
+    vm.add_program(INC,consumer_loader('incentives_module'))
     key=cfg.pubkey()
     create(vm,payer,cfg,208,INC)
     mint,auth=mint_setup(vm,payer,cfg)

@@ -64,7 +64,9 @@ COMPARE = {
         "wide_mul_div_floor", "wide_mul_div_ceil", "mul_div_floor", "decode_u40", "encode_u40",
         "share_generation_parts", "encode_share_generation", "insurance_virtual_shares", "payout",
     },
-    "twap-program": {"cmp_bid", "cmp_rate", "wide_product", "mul_div_floor"},
+    "twap-program": {"cmp_bid", "cmp_rate", "wide_product", "mul_div_floor",
+                     "slot_off", "book_rd_key", "book_rd_u128", "book_rd_u64", "book_wr_u128",
+                     "as_u64","gcd_u64"},
     "percolator-accounting": {"balanced_insurance_domains"},
     "genesis-vote": {"vote_weight"},
     "distribution": {"entry_offset"},
@@ -76,14 +78,14 @@ COMPARE = {
 GAP = {
     "distribution": "Create and authenticate the original PDAs and run the Rust-layout SPL instructions.",
     "genesis-vote": "Connect ballot and proposal accounts to the original subledger and distribution CPIs.",
-    "market-controller": "Implement the authority CPIs, custody handoffs, owner-specific returns and retirement.",
+    "market-controller": "InitMarket calls a local CPI probe. Other handlers model transfers, custody and retirement with external runtime facts. Run the complete v16 engine to validate the effects.",
     "percolator-accounting": "Bind layout parameters to the pinned external engine and authenticate owners. The reader receives offsets, scale and account identity from the caller.",
-    "residual-distributor": "Bind counters to live or archived portfolios and implement reward custody and claims.",
+    "residual-distributor": "Verify live and archived portfolio bindings against real engine layouts and implement account execution for registration, crystallization, freeze and claim.",
     "setup": "Run the Lean-generated initialization plan against a bank and compare instruction bytes.",
     "sim": "Replay the original farm scenarios against the same market and token accounts.",
-    "subledger": "Bind account versions, authorized signatures and the real per-domain debit and top-up operations.",
+    "subledger": "The executable supports vote locks and two principal checks. Bind the deposit, withdrawal and handoff plans to live token and engine CPIs. A 96-byte position has no persistent lock bit.",
     "twap": "Check PDA derivations, instruction bytes and bid transitions against the pinned client.",
-    "twap-program": "Implement the on-chain book, escrow and buy/burn CPIs, shutdown and legacy exits.",
+    "twap-program": "The executable covers four Squads-controlled setters. Further work includes custody handoffs, escrow, token movement, settlement and shutdown on the runtime.",
 }
 
 
@@ -118,7 +120,7 @@ def match(path, line, symbol):
     direct = camel(fn)
 
     def model(mod, name=direct, status="Model"):
-        if fn in COMPARE.get(crate, set()):
+        if symbol in COMPARE.get(crate, set()):
             status = "Compared"
         return status, locate(mod,name)
 
@@ -161,21 +163,26 @@ def match(path, line, symbol):
         if fn in ("admin_tag_allowed","validate_admin_instruction_data","validate_trade_fee_update",
                   "validate_permissionless_resolve_update","restart_asset_index","generation_bound_asset"):
             return model("Controller")
-        if fn == "process_proxy_admin":
-            return partial("Controller")
-        if fn == "controller_bump":
-            return partial("Controller","controllerBound")
+        if fn in ("controller_address", "asset_generation_witness_address",
+                  "shutdown_insurance_operator_address","retired_market_address","signer_seeds"):
+            return model("ControllerWire")
+        return partial("ControllerWire")
     if crate == "residual-distributor":
         if fn in ("points_to_amount","replace_cohort_points","cap_residual_points","trader_live_cap",
                   "capital_points","residual_counter","funding_payer_counter","floor_log2","trader_bps",
                   "cohort_supply"):
             return model("Rewards")
-        if fn in ("cohort_points_mut","frozen_cohort_points"):
-            return partial("Rewards","cohortPoints")
         if fn == "stake_family":
             return model("Rewards","family")
-        if fn in ("init_reward_epoch","register_start","crystallize","freeze","claim"):
+        if fn in ("register_start","crystallize","freeze","claim"):
             return partial("Rewards")
+        if "::" in symbol:
+            return model("RewardWire",symbol.split("::")[0]+"."+direct)
+        if fn in ("read_u128","read_subledger_principal","read_terminal_return_snapshot",
+                  "read_subledger_start_slot","read_portfolio_residual","read_portfolio_funding_flow",
+                  "pk","config_seeds","stake_seeds","take_u64","take_u16","take_pubkey"):
+            return model("RewardWire")
+        return partial("RewardWire")
     if crate == "subledger":
         if fn in ("supported_pool_size", "supported_position_size", "add_mod", "mint_shares",
                   "mint_shares_with_virtual_offset", "redeem_shares", "redeem_shares_with_virtual_offset",
@@ -183,7 +190,9 @@ def match(path, line, symbol):
                   "pool_total_shares_after_exit", "require_bounded_share_rounding",
                   "require_bounded_share_rounding_with_virtual_offset"):
             return model("PoolMath")
-        if fn in ("decode_u40","encode_u40","owner_claims_cleared","mul_div_floor",
+        if "::" in symbol:
+            return model("SubledgerWire",symbol.split("::")[0]+"."+direct)
+        if fn in ("decode_u40","encode_u40","mul_div_floor",
                   "wide_mul_div_rem","wide_mul_div_floor","wide_mul_div_ceil","insurance_domain_balances",
                   "insurance_deposit_domain_delta","insurance_withdraw_domain_delta","insurance_withdrawal_plan",
                   "share_generation_parts","encode_share_generation","insurance_virtual_shares","payout"):
@@ -191,20 +200,53 @@ def match(path, line, symbol):
         if fn in ("begin_fully_impaired_recapitalization","rescale_insurance_shares",
                   "mint_insurance_shares_with_capacity","move_position_to_current_share_generation"):
             return partial("Subledger")
-        if symbol in ("Position::serialize","Position::deserialize"):
-            return partial("Subledger","encodePositionField" if fn == "serialize" else "decodePositionField")
-        if fn == "process_insurance_withdraw_impl":
-            return partial("Subledger","routeWithdrawal")
-        if fn in ("process_insurance_deposit","process_insurance_withdraw_full"):
-            return model("Insured","run","Alternate")
+        if fn in ("pool_seeds_full","position_seeds","read_u8","read_u64","require_full_exit_snapshot"):
+            return model("SubledgerWire")
+        if fn in ("canonical_vault_address","pool_seed_version","validate_pool_pda","invoke_signed_for_pool",
+                  "read_asset0_insurance","token_balance","validate_owner_token_destination","process_init_pool",
+                  "perc_vault_authority","create_pda_robust","process_init_insurance_pool","process_set_vote_lock",
+                  "process_accept_operator","process_assert_no_principal","process_assert_principal"):
+            return partial("SubledgerWire")
+        if fn in ("process_deposit","process_withdraw"):
+            return partial("PoolFlow")
+        if fn in ("process_instruction","process_insurance_withdraw","process_insurance_withdraw_full",
+                  "process_insurance_withdraw_impl","process_return_finalized_position",
+                  "process_return_resolved_asset0_backing","process_handoff_to_twap"):
+            return partial("PoolExit")
+        if fn == "process_insurance_deposit":
+            return partial("PoolExit")
     if crate == "twap-program":
         if fn == "validate_metadao_squads_control":
             return model("Setup","validateMetadaoSquadsControl")
-        if fn == "process_init_config":
-            return partial("Setup","initAuthorityGate")
         if fn in ("cmp_bid","wide_product","cmp_rate","mul_div_floor","executable_integer_pair",
                   "simplest_interval_fraction","consider_larger_pair","max_executable_integer_pair"):
             return model("Auction")
+        if "::" in symbol:
+            return model("TwapWire",symbol.split("::")[0]+"."+direct)
+        if fn in ("slot_off","book_rd_key","book_rd_u128","book_rd_u64","book_wr_u128","gcd_u64","as_u64"):
+            return model("BookWire")
+        if fn == "bidder_coin_ata":
+            return partial("TwapWire","canonicalTokenAccount")
+        if fn in ("spl_transfer","spl_burn_signed"):
+            return partial("BookExecution","spl")
+        if fn in ("config_seeds","authority_seeds","validate_exit_config","decode_book_header",
+                  "load_book_header","load_exit_book_header"):
+            return model("TwapWire")
+        if fn in ("process_instruction","process_accept_operator","process_accept_from_subledger",
+                  "process_accept_custody","process_return_to_subledger","process_return_resolved_protocol_insurance",
+                  "process_return_resolved_asset0_backing","process_donate_insurance"):
+            return partial("TwapCustody")
+        if fn in ("process_execute","perc_vault_authority"):
+            return partial("BookExecution")
+        if fn == "read_asset_insurance":
+            return partial("BookExecution","readSurplus")
+        if fn in ("canonical_token_account","squads_default_vault","create_pda_robust",
+                  "process_init_config","process_reconfigure","process_set_economics","process_set_reserved_floor",
+                  "process_set_market_fees","process_restart_asset0","require_squads_vault","load_coin_sink",
+                  "validate_coin_sink_configuration","validate_clean_owner_token_account","process_init_book",
+                  "process_set_reserve","process_set_coin_sink","process_set_bid_fee","process_place_bid",
+                  "process_claim","process_cancel_bid","process_shutdown"):
+            return partial("TwapWire")
     if crate == "twap":
         if path.endswith("percolator_v16.rs"):
             return model("V16")
@@ -235,6 +277,14 @@ def match(path, line, symbol):
             return partial("BidBook","nonzero")
     return "Missing", "—"
 
+# Integration coverage is independent of comparing Rust outputs.
+RUNTIME = {
+    "subledger": ("subledger", {"process_set_vote_lock", "process_assert_no_principal", "process_assert_principal"}),
+    "market-controller": ("market", {"process_init_market"}),
+    "twap-program": ("twap", {"process_reconfigure", "process_set_reserved_floor",
+                             "process_set_reserve", "process_set_bid_fee"}),
+}
+
 LEVELS = ("Compared", "Model", "Part", "Alternate", "Missing")
 
 
@@ -253,6 +303,10 @@ def generate(repo):
             errors.append(f"{path}:{line} {symbol} {err}")
             continue
         loc = f"[`{symbol}`]({LINK}{path}#L{line}-L{end})"
+        program, handlers = RUNTIME.get(crate, ("", set()))
+        if symbol in handlers:
+            reference += (f" · [sBPF](../DecisionGov/{program.title()}Program.lean)"
+                          f" · [test](../results/{program}-sbf.txt)")
         rows[crate].append((level, f"| {loc} | {path.split('/', 1)[1]} L{line} | {level} | {reference} |"))
     if errors:
         raise ValueError("\n" + "\n".join(errors))
@@ -274,7 +328,7 @@ def generate(repo):
         "",
         "- **Compared** means the [differential runner](scripts/differential.py) executes the pinned Rust function and "
         "checks the Lean result on finite inputs. The [output](results/differential.txt) counts rows, not proofs. "
-        "The harness supplies type aliases, constants and a minimal error type. Checks compare success or rejection "
+        "The harness supplies type aliases, constants, a 32-byte key wrapper and a minimal error type. Checks compare success or rejection "
         "and returned values without distinguishing error codes. This does not establish equivalence for all inputs.",
         "- **Model** maps to a Lean calculation, codec, state transition or instruction plan. "
         "Runtime facts such as address derivation may come from the caller. These mappings still need cross-checks against Rust.",
@@ -298,8 +352,14 @@ def generate(repo):
         else:
             page.append("Only [test functions and helpers](tests.tsv) occur in this crate.")
         yield f"port/{crate}.md", "\n".join(page) + "\n"
+    if totals["Compared"] != sum(len(fs) for fs in COMPARE.values()):
+        raise ValueError("Every differential target must map to exactly one source row")
     summary += [
         f"| **Total** | **{total}** | " + " | ".join(str(totals[k]) for k in LEVELS) + " |",
+        "",
+        "Rows with sBPF and test links have a compiled handler exercised in a signed local LiteSVM bank. "
+        "The market initialization test uses a recording callee, and the setter and lock tests use initialized "
+        "fixture accounts. These tests do not establish equivalence with the Rust programs.",
         "",
         "## Integration boundary",
         "",

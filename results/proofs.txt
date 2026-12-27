@@ -1,3 +1,8 @@
+'DecisionGov.BookWire.slot_in_book' depends on axioms: [propext, Quot.sound]
+'DecisionGov.BookExecution.carried_share_le' depends on axioms: [propext]
+'DecisionGov.BookExecution.carry_conservation' depends on axioms: [propext, Quot.sound]
+'DecisionGov.TwapCustody.rehandoff_preserves_buffer' depends on axioms: [propext, Classical.choice, Quot.sound]
+'DecisionGov.ControllerWire.shortfall_rejected' depends on axioms: [propext, Classical.choice, Quot.sound]
 'DecisionGov.publication_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
 'DecisionGov.veto_fields' depends on axioms: [propext, Classical.choice, Quot.sound]
 'DecisionGov.Accounting.balanced_split' depends on axioms: [propext, Classical.choice, Quot.sound]

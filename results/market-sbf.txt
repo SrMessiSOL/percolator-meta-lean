@@ -1,0 +1,19 @@
+Market.so  4128 bytes  sha256=d4d1c82c880212e5c14e76c9b257009a1d0957b9861e1118ce39afc5d475cdd0
+InitProbe.so  2184 bytes  sha256=52b32ee1a452d68d6539b9fb2331dfbf05a35f2be2b12542cce6f46c335ab72c
+PASS  payer and market signatures, controller signs CPI (7496 CU)
+PASS  governance aliases payer (5993 CU)
+PASS  callee rejects after writing, market unchanged (7488 CU)
+PASS  missing market signature (153 CU)
+PASS  readonly market (159 CU)
+PASS  wrong controller PDA (6298 CU)
+PASS  wrong retirement address (3235 CU)
+PASS  wrong owner program (162 CU)
+PASS  unknown controller tag (118 CU)
+PASS  unknown nested tag (119 CU)
+PASS  missing nested tag (106 CU)
+PASS  extra meta (14 CU)
+PASS  market owned by different program (172 CU)
+PASS  bad retirement marker owner (3256 CU)
+PASS  malformed retirement marker (3248 CU)
+PASS  retired market cannot reopen (3248 CU)
+PASS  InitMarket controller CPI, 2 accepted and 14 rejected. Test callee only.

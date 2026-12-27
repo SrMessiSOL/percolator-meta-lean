@@ -5,6 +5,7 @@ Only Incentives accounts and the original receipt cross to the veto bank.
 The bank boundary is explicit. No live DAO, RPC, tokens or private wallet.
 """
 import argparse
+from hashlib import sha256
 from pathlib import Path
 from struct import pack, unpack_from
 
@@ -73,24 +74,39 @@ def veto_ix(payer, f, key, op, target):
     return Instruction(INC, bytes([(11, 10, 8)[op]]), metas)
 
 
-def exercise(op, passed, profile=None):
+def programs(profile, dispatch):
+    if profile is None:
+        return load
+    expected = {
+        'DecisionGov': 'f207796b25170c64d6abce56cc42653cc1050d746bfae73d02d9ef36440452df',
+        'incentives_module': 'c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490',
+    }
+
+    def get(name):
+        if name not in expected:
+            return load(name)
+        file = 'governance_module' if name == 'DecisionGov' else name
+        data = (profile / (file+'.so')).read_bytes()
+        if dispatch:
+            check(sha256(data).hexdigest()==expected[name], 'unexpected dispatch program '+file)
+        else:
+            check(data==load(name), 'unexpected pinned program '+file)
+        return data
+    return get
+
+
+def exercise(op, passed, binaries=load):
     vm, payer = fresh_vm()
     cfg = Keypair()
     key = cfg.pubkey()
     reward = public(95) if op == 0 else ASSETS[0]
     target = addr(INC, b'inct', key, reward)
     subject = (reward, target, Pubkey.default())[op]
-    f = action_fixture(vm, payer, subject)
-    if profile is not None:
-        gov = (profile / "governance_module.so").read_bytes()
-        check(gov == load("DecisionGov"), "unexpected profile producer")
-        check((profile / "incentives_module.so").read_bytes() == load("incentives_module"),
-              "unexpected profile consumer")
-        vm.add_program(getkey(f,'program'), gov)
+    f = action_fixture(vm, payer, subject, gov_loader=binaries)
     value = 8000 if op == 2 else 500
     extra = bytes([1]) + bytes(RPROG) if op == 0 else b''
     commit(f, bytes([op]) + bytes(subject) + pack('<QQ', value, 20000) + extra)
-    setup_inc(vm, payer, cfg, f)
+    setup_inc(vm, payer, cfg, f, consumer_loader=binaries)
     prop = getkey(f, 'output')
     base_cfg = vm.get_account(key)
     base_target = vm.get_account(target)
@@ -120,7 +136,7 @@ def exercise(op, passed, profile=None):
         bank, _ = fresh_vm()
         for program, name in [(INC,'incentives_module'), (getkey(f,'program'),'DecisionGov'),
                               (getkey(f,'squadsOwner'),'squads')]:
-            bank.add_program(program, load(name))
+            bank.add_program(program, binaries(name))
         for account in [payer.pubkey(), key, prop, target, addr(INC,b'inca',key,prop)]:
             original = vm.get_account(account)
             if original is not None:
@@ -144,9 +160,12 @@ def exercise(op, passed, profile=None):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--profile', type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--profile', type=Path)
+    mode.add_argument('--dispatch', type=Path)
     args = parser.parse_args()
+    binaries = programs(args.profile or args.dispatch, bool(args.dispatch))
     for kind in (0, 1, 2):
         for outcome in (False, True):
-            exercise(kind, outcome, args.profile)
+            exercise(kind, outcome, binaries)
     print('PASS  all three governance actions and all three veto paths in local banks')

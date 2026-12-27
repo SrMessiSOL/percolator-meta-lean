@@ -1,4 +1,10 @@
-# DecisionGov v0.8.0 · Local integration evidence
+# DecisionGov v0.9.0 · Local integration evidence
+
+## Two Percolator revisions
+
+The [dispatch revision](https://github.com/aeyakovenko/percolator-lean/tree/f13fe87c8ec181dae717e2c262d80cbbc3b2a324) uses `Percolator.GovernanceModule.dispatch` and `Percolator.Incentives.entry`. [The alternative module](Percolator/GovernanceModule.lean) already exposes the former. The adapter continues to publish 144-byte proposal records. Run the [dispatch build and replay](RUNTIME.md#dispatch-compatibility) to test both programs under the compiler pinned by that revision. It has its own binary digests and cache. The tests load the same selected pair in the decision and veto banks.
+
+The four-program regression profile below pins the earlier `entrypoint` ABI. Its Core and Insurance binaries are independent of the dispatch test.
 
 DecisionGov translates passed MetaDAO v0.6.0 decisions into the 144-byte `GVRP` account that Percolator Incentives reads. The local experiments use LiteSVM, disposable keys and mock assets. They require no Solana RPC. No live deployment or audit is claimed.
 

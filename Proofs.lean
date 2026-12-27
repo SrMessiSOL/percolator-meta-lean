@@ -23,7 +23,24 @@ import DecisionGov.LegacyBallot
 import DecisionGov.PoolMath
 import DecisionGov.AccountWire
 import DecisionGov.LegacyDistribution
+import DecisionGov.SubledgerWire
+import DecisionGov.PoolFlow
+import DecisionGov.ControllerWire
+import DecisionGov.RewardWire
+import DecisionGov.TwapWire
+import DecisionGov.BookWire
+import DecisionGov.BookExecution
+import DecisionGov.PoolExit
+import DecisionGov.TwapCustody
+import DecisionGov.SubledgerProgram
+import DecisionGov.TwapProgram
+import DecisionGov.MarketProgram
 
+#print axioms DecisionGov.BookWire.slot_in_book
+#print axioms DecisionGov.BookExecution.carried_share_le
+#print axioms DecisionGov.BookExecution.carry_conservation
+#print axioms DecisionGov.TwapCustody.rehandoff_preserves_buffer
+#print axioms DecisionGov.ControllerWire.shortfall_rejected
 #print axioms DecisionGov.publication_fields
 #print axioms DecisionGov.veto_fields
 #print axioms DecisionGov.Accounting.balanced_split

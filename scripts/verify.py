@@ -37,7 +37,10 @@ if __name__=='__main__':
                       'NoWinnerTests', 'MetaWireTests', 'LegacyDistributionTests', 'LegacyVoteTests',
                       'LegacyBallotTests', 'PoolMathTests', 'AccountWireTests',
                       'SetupTests', 'ControllerTests', 'AccountingTests',
-                      'SubledgerTests', 'RewardTests', 'TwapTests', 'V16Tests', 'BidBookTests', 'AuctionTests'):
+                      'SubledgerTests', 'RewardTests', 'TwapTests', 'V16Tests', 'BidBookTests', 'AuctionTests',
+                      'SubledgerWireTests', 'PoolFlowTests', 'ControllerWireTests', 'RewardWireTests',
+                      'TwapWireTests', 'BookWireTests', 'BookExecutionTests', 'PoolExitTests',
+                      'TwapCustodyTests'):
             verify(suite,['lean','-DwarningAsError=true',suite+'.lean'])
         verify('governance-fixtures',['lean','-DwarningAsError=true','--run','GovernanceTests.lean'])
         verify('genesis-election',['lean','-DwarningAsError=true','--run','GenesisElectionDemo.lean'])
@@ -62,3 +65,5 @@ if __name__=='__main__':
     if args.with_percolator:
         verify('signed-percolator',[sys.executable,'-Bs','scripts/bridge.py','--through','percolator'])
         verify('governance',[sys.executable,'-Bs','scripts/governance.py'])
+        for name in ('subledger','twap','market'):
+            verify(name+'-sbf',[sys.executable,'-Bs','scripts/'+name+'_sbf.py'])

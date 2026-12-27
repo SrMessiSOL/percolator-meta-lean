@@ -33,14 +33,17 @@ for (const m of ['Types','Sha256','Keccak256','Blake3','Ed25519','Runtime','Inpu
   run('lean',['-o',resolve(build,n+'.olean'),n+'.lean'],svm)
   console.log('OK  '+n)
 }
-for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Strategy','Escrow','Insured','Insurance','Receipt','NoWinner','Adapter','Fixture','Replay','Accounting','Subledger','MetaWire','LegacyDistribution','LegacyVote','LegacyBallot','PoolMath','AccountWire','Controller','Setup','Rewards','Twap','V16','BidBook','Auction','Percolator/GovernanceModule','']) {
+for(const m of ['Policy','Wire','Schedule','Bootstrap','Genesis','TopUp','Distribution','Election','Strategy','Escrow','Insured','Insurance','Receipt','NoWinner','Adapter','Fixture','Replay','Accounting','Subledger','MetaWire','LegacyDistribution','LegacyVote','LegacyBallot','PoolMath','AccountWire','Controller','Setup','Rewards','Twap','V16','BidBook','Auction',
+  'SubledgerWire','PoolFlow','ControllerWire','RewardWire','TwapWire','BookWire','BookExecution','PoolExit','TwapCustody','SubledgerProgram','TwapProgram','MarketProgram','InitProbeProgram',
+  'Percolator/GovernanceModule','']) {
   const n=m.includes('/') ? m : m ? 'DecisionGov/'+m : 'DecisionGov'
   run('lean',['-DwarningAsError=true','-o',resolve(build,n+'.olean'),n+'.lean'])
   console.log('OK  '+n)
 }
 run('lean',['-DwarningAsError=true','--run','Run.lean'])
 run('lean',['-DwarningAsError=true','--run','GenesisDemo.lean'])
-for(const suite of ['DistributionTests.lean','ElectionTests.lean','StrategyTests.lean','InsuranceTests.lean','ReceiptTests.lean','NoWinnerTests.lean','AccountingTests.lean','SubledgerTests.lean','MetaWireTests.lean','LegacyDistributionTests.lean','LegacyVoteTests.lean','LegacyBallotTests.lean','PoolMathTests.lean','AccountWireTests.lean','ControllerTests.lean','SetupTests.lean','RewardTests.lean','TwapTests.lean','V16Tests.lean','BidBookTests.lean','AuctionTests.lean']) {
+for(const suite of ['DistributionTests.lean','ElectionTests.lean','StrategyTests.lean','InsuranceTests.lean','ReceiptTests.lean','NoWinnerTests.lean','AccountingTests.lean','SubledgerTests.lean','MetaWireTests.lean','LegacyDistributionTests.lean','LegacyVoteTests.lean','LegacyBallotTests.lean','PoolMathTests.lean','AccountWireTests.lean','ControllerTests.lean','SetupTests.lean','RewardTests.lean','TwapTests.lean','V16Tests.lean','BidBookTests.lean','AuctionTests.lean',
+  'SubledgerWireTests.lean','PoolFlowTests.lean','ControllerWireTests.lean','RewardWireTests.lean','TwapWireTests.lean','BookWireTests.lean','BookExecutionTests.lean','PoolExitTests.lean','TwapCustodyTests.lean']) {
   run('lean',['-DwarningAsError=true',suite])
   console.log('OK  '+suite)
 }
