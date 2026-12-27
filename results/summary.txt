@@ -26,5 +26,7 @@ Running signed-squads
 PASS signed-squads
 Running signed-markets
 PASS signed-markets
+Running genesis-handoff
+PASS genesis-handoff
 Running signed-percolator
 PASS signed-percolator

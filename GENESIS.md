@@ -87,6 +87,23 @@ deposit to the example decision-market floor. The [first-deposit model](Decision
 excludes insurance principal, encumbered funds, unrealized surplus and pledges.
 The election imposes no universal liquidity threshold on a perpetuals market.
 
+## Voluntary liquidity with the original COIN mint
+
+The [linked LiteSVM test](scripts/genesis_handoff.py) uses the same bank,
+fixed mint and recipient balances for the entire path within each scenario.
+It tests a voluntary provider. The earlier DAO-controlled LP preflight is
+a different ownership assumption.
+
+```sh
+python -Bs scripts/fixtures.py --download
+python -Bs scripts/genesis_handoff.py build/genesis-trace.json
+python -Bs scripts/verify.py --with-lean --with-percolator
+```
+
+- If the third recipient misses the claim, the 150,000 COIN expire. The first LP deposit fails atomically. The DAO has no spot reserves and the provider retains the full 10,000 simulated USDC.
+- If all recipients claim, the third supplies 100,000 of their 150,000 COIN and 10,000 simulated USDC. The provider owns the LP position. The first recipient separately stakes 100 COIN. MetaDAO opens the proposal with 50,000 COIN and 5,000 USDC in each conditional reserve. These complementary outcomes share backing.
+- The [recorded run](results/genesis-handoff.txt) accounts for every COIN on the original mint. No additional issuance or insurance transfer funds this path. The test uses a synthetic Squads configuration, active proposal and conditional vault fixtures. Escrow authority is temporary. This does not establish a live DAO's ability to control a position or generate surplus.
+
 ## Scope and references
 
 - [Election.lean](DecisionGov/Election.lean) models one authenticated pool, one clock and one COIN vault. [Distribution.lean](DecisionGov/Distribution.lean) models the sealed allocation. Successful transitions return a new state. A refusal returns no state change. [Proofs](results/proofs.txt) include vote bounds, exclusivity of a strict majority, immutable award terms, no repeated claim and closed-supply accounting.

@@ -16,8 +16,18 @@ def new_mint(vm,payer):
     send(vm,payer,Instruction(TOKEN,data,[a(mint.pubkey(),'w')]),'local mint',verbose=False)
     return mint.pubkey()
 
-def initialize():
-    vm,payer=fresh_vm()
+def initialize(vm=None,payer=None,base=None):
+    """Create an isolated DAO or reuse a six-decimal fixed mint from local Genesis."""
+    if vm is None:
+        check(payer is None and base is None,'existing mint and payer require their original VM')
+        vm,payer=fresh_vm()
+    else:
+        check(payer is not None and base is not None,'missing payer or fixed base mint')
+        account=vm.get_account(base)
+        check(account is not None and account.owner==TOKEN and len(account.data)==82,
+              'expected an existing SPL mint')
+        check(account.data[:4]==bytes(4) and account.data[44:50]==bytes([6,1,0,0,0,0]),
+              'expected fixed six-decimal base with no freeze authority')
     f=read_fixture()
     creator=Keypair()
     fut=getkey(f,'metaOwner')
@@ -31,7 +41,9 @@ def initialize():
     data=(disc('account:ProgramConfig')+bytes(Pubkey.new_unique())+pack('<Q',1_000_000)
           +bytes(treasury)+bytes(64))
     vm.set_account(conf,Account(9_000_000,data,sq))
-    base,quote=new_mint(vm,payer),new_mint(vm,payer)
+    if base is None:
+        base=new_mint(vm,payer)
+    quote=new_mint(vm,payer)
     dao=addr(fut,b'dao',creator.pubkey(),pack('<Q',1))
     ms=addr(sq,b'multisig',b'multisig',dao)
     vault=addr(sq,b'multisig',ms,b'vault',bytes(1))

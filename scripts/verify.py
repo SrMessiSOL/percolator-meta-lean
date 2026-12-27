@@ -41,5 +41,7 @@ if __name__=='__main__':
         ('signed-squads','bridge',['--through','squads']),
         ('signed-markets','bridge',['--through','adapter'])]:
         verify(name,[sys.executable,'-Bs','scripts/'+file+'.py',*params])
+    if args.with_lean:
+        verify('genesis-handoff',[sys.executable,'-Bs','scripts/genesis_handoff.py',str(trace)])
     if args.with_percolator:
         verify('signed-percolator',[sys.executable,'-Bs','scripts/bridge.py','--through','percolator'])

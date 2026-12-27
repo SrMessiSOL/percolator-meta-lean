@@ -96,7 +96,8 @@ def replay(supply, amounts, claims, burn):
 
     vault = account(escrow.pubkey())
     source = vault[0]
-    recipients = {i: account(Keypair().pubkey()) for i in amounts}
+    signers = {i: Keypair() for i in amounts}
+    recipients = {i: account(signer.pubkey()) for i, signer in signers.items()}
     paid = set()
 
     def verify(burned=0):
@@ -137,6 +138,7 @@ def replay(supply, amounts, claims, burn):
     check(balance(vault) == 0, "escrow not empty")
     print(f"PASS  fixed supply, claims {list(claims)}, burned {burn}, "
           f"remaining supply {supply - burn}, escrow 0 (raw units)")
+    return vm, payer, coin, signers
 
 
 def main():

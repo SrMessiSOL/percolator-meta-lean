@@ -11,7 +11,7 @@ Version 0.4 is local research. No live DAO, wallet or deployment is configured. 
 
 Experimental adapter for **one action**. Let an existing MetaDAO v0.6.0 DAO decide how many basis points of an incentive budget to assign to a registered Percolator target. The adapter publishes a 144-byte `GovProposal` that the Percolator `ApplyWeight` instruction can read. It has no token transfers or minting instructions.
 
-The signed tests use pinned third-party binaries in a local VM. See [verification results](results/summary.txt) and [the example election](results/genesis-election.txt).
+The signed tests use pinned third-party binaries in a local VM. See [verification results](results/summary.txt), [the example election](results/genesis-election.txt) and [the voluntary LP test](results/genesis-handoff.txt), where the same COIN mint reaches the decision markets.
 
 ## Reproduce
 

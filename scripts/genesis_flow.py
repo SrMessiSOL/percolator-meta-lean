@@ -14,8 +14,16 @@ from bridge import (Keypair,Account,Instruction,Pubkey,Transaction,FailedTransac
 
 U=10**6
 
-def test(staged):
-    vm,payer,fut,sq,dao,ms,base,quote,ba,qa=initialize()
+def test(staged, *, context=None, lp_signer=None, staker_signer=None, expect_blocked=False):
+    """Use synthetic mint funding by default, or real recipient balances in an existing bank."""
+    linked=context is not None
+    if linked:
+        check(not staged and lp_signer is not None and staker_signer is not None,
+              'linked mode needs one LP and one staker')
+    else:
+        check(not expect_blocked and lp_signer is None and staker_signer is None,
+              'recipient signers require a Genesis context')
+    vm,payer,fut,sq,dao,ms,base,quote,ba,qa=context if linked else initialize()
     pk=payer.pubkey()
     event=addr(fut,b'__event_authority')
 
@@ -36,6 +44,7 @@ def test(staged):
         print('PASS ',name,result.compute_units_consumed(),'CU')
 
     def funded(owner,mint,amount):
+        check(not (linked and mint==base and amount),'cannot issue additional fixed COIN')
         destination=ata(owner,mint)
         metas=[a(pk,'sw'),a(destination,'w'),a(owner),a(mint),a(SYS),a(TOKEN)]
         send(vm,payer,Instruction(ATA,b'\x01',metas),'create ATA',verbose=False)
@@ -44,28 +53,41 @@ def test(staged):
             send(vm,payer,mint_ix,'issue local test tokens',verbose=False)
         return destination
 
+    def balance(key):
+        return unpack_from('<Q',vm.get_account(key).data,64)[0]
+
     def deposit(coins,cash,subsequent=False):
-        lp=Keypair()
+        lp=lp_signer if linked else Keypair()
         key=lp.pubkey()
         pos=addr(fut,b'amm_position',dao,key)
-        b=funded(key,base,coins)
+        b=ata(key,base) if linked else funded(key,base,coins)
         q=funded(key,quote,cash)
+        starting=balance(b)
         accounts=[a(dao,'w'),a(key,'s'),a(b,'w'),a(q,'w'),a(pk,'sw'),a(SYS),
                   a(ba,'w'),a(qa,'w'),a(pos,'w'),a(TOKEN)]
         def args(max_base):
             return pack('<QQ',cash,max_base)+int(subsequent).to_bytes(16,'little')+bytes(key)
         if subsequent:
             call('provide_liquidity',accounts,args(coins-1),lp,'RequireGteViolated')
+        if expect_blocked:
+            check(starting==0 and balance(q)==cash,'expected an unfunded COIN account only')
+            call('provide_liquidity',accounts,args(coins),lp,'insufficient funds')
+            check(vm.get_account(pos) is None and balance(q)==cash, 'failed LP retained funds')
+            return None
         call('provide_liquidity',accounts,args(coins),lp)
         lpdata=vm.get_account(pos).data
         check(lpdata[8:72]==bytes(dao)+bytes(key),'unverified LP recipient')
         check(int.from_bytes(lpdata[72:88],'little')==cash*10**9,'unexpected LP units')
-        for k in (b,q):
-            check(unpack_from('<Q',vm.get_account(k).data,64)[0]==0,'unexpected source balance')
+        check(balance(b)==starting-coins and balance(q)==0,'unexpected LP source balances')
         return pos
 
     initial=3000 if staged else 10000
     positions=[deposit(10*initial*U,initial*U)]
+    if expect_blocked:
+        check(vm.get_account(dao).data[8]==0 and vm.get_account(dao).data[109:157]==bytes(48),
+              'failed funding changed spot reserves or LP units')
+        check(balance(ba)==balance(qa)==0,'failed funding changed DAO token accounts')
+        return None
     # A synthetic, active Squads proposal to isolate the actual DAO / LP logic.
     squad,sb=Pubkey.find_program_address([b'multisig',bytes(ms),b'transaction',pack('<Q',1),b'proposal'],sq)
     s=disc('account:Proposal')+bytes(ms)+pack('<QBqB',1,1,2300,sb)+bytes(204)
@@ -89,13 +111,15 @@ def test(staged):
     bv,pbm,fb=side(base)
     qv,pq,fq=side(quote)
     call('initialize_proposal',[a(prop,'w'),a(squad),a(dao,'w'),a(question),a(qv),a(bv),a(pk,'s'),a(pk,'sw'),a(SYS)])
-    staker=Keypair()
+    staker=staker_signer if linked else Keypair()
     who=staker.pubkey()
-    src=funded(who,base,100*U)
+    src=ata(who,base) if linked else funded(who,base,100*U)
+    before_stake=balance(src)
     dst=funded(prop,base,0)
     staked=addr(fut,b'stake',prop,who)
     call('stake_to_proposal',[a(prop,'w'),a(dao,'w'),a(src,'w'),a(dst,'w'),a(staked,'w'),
          a(who,'s'),a(pk,'sw'),a(TOKEN),a(ATA),a(SYS)],pack('<Q',100*U),staker)
+    check(balance(src)==before_stake-100*U and balance(dst)==100*U,'stake balance mismatch')
     outcomes=[pbm,pq,fb,fq]
     launch=[a(prop,'w'),a(bv),a(qv),*[a(k) for k in outcomes],a(dao,'w'),a(pk,'sw'),
             *[a(ata(dao,k),'w') for k in outcomes],a(SYS),a(TOKEN),a(ATA)]
@@ -114,6 +138,7 @@ def test(staged):
     check(lp_before==[vm.get_account(p) for p in positions],'launch modified LP positions')
     print('PASS  launch with',len(positions),'LP(s), raw deposits',expected,'(quote, base)')
     print('PASS  conditional reserves 50000 COIN and 5000 USDC, extra base units left in spot:',int(staged))
+    return prop
 
 if __name__=='__main__':
     for staged in [False,True]:
