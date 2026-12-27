@@ -34,7 +34,8 @@ function walk(name){
   if(mods.has(name))return
   const f=name.split('.').join('/')
   const generated=current && name==='Percolator.DecisionContract'
-  const typed=current && (name==='Percolator.GovernanceModule' || name.startsWith('Percolator.Decision'))
+  const typed=current && (name==='Percolator.GovernanceModule' || name.startsWith('Percolator.Decision')
+    || name.startsWith('DecisionGov.GenesisVote'))
   const local=typed || (current && name.startsWith('DecisionGov.'))
   const cwd=generated?contractRoot:typed?path.join(base,'dispatch'):local?base:name.startsWith('LeanSVM')?svm:root
   const src=fs.readFileSync(path.join(cwd,f+'.lean'),'utf8')
@@ -53,6 +54,7 @@ if(current) {
   walk('Percolator.GovernanceModule')
   walk('Percolator.DecisionProofs')
   walk('Percolator.DecisionTrace')
+  walk('DecisionGov.GenesisVoteProofs')
 }
 const moduleName = core ? 'Core' : insurance ? 'Insurance' : 'Incentives'
 const file = core ? 'percolator.so' : moduleName.toLowerCase()+'_module.so'
@@ -84,7 +86,8 @@ async function build(){
       fs.mkdirSync(path.dirname(m.out),{recursive:true})
       m.busy=true
       console.log(tick(),'starting',m.name)
-      const flags=current && m.name.startsWith('Percolator.Decision') ? ['-DwarningAsError=true'] : []
+      const flags=current && (m.name.startsWith('Percolator.Decision') || m.name.startsWith('DecisionGov.GenesisVote'))
+        ? ['-DwarningAsError=true'] : []
       const job=run([...flags,'-o',m.out,m.f+'.lean'],m.cwd).then(()=>{
         jobs.delete(job);m.done=true
         console.log(tick(),++done,'/',list.length,m.name,'free',free())
@@ -109,6 +112,11 @@ async function build(){
     const digest=require('node:crypto').createHash('sha256').update(produced).digest('hex')
     if(digest!=='6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26')
       throw Error('Unexpected decision producer: '+digest)
+    await run(['-DwarningAsError=true','--run','scripts/emit.lean','genesis-vote'],base)
+    const genesis=fs.readFileSync(path.join(base,'build','GenesisVote.so'))
+    const genesisDigest=require('node:crypto').createHash('sha256').update(genesis).digest('hex')
+    if(genesisDigest!=='1ba6cf6cecf30073137ee8f6756e3c846f20de9208630f2f071950679136e203')
+      throw Error('Unexpected Genesis Vote program: '+genesisDigest)
   }
   await run(['--run','scripts/emit-incentives.lean',current?'Dispatch':moduleName],base)
   const elf=fs.readFileSync(path.join(output,entry.file))

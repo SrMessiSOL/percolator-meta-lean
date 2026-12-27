@@ -6,7 +6,11 @@ from pathlib import Path
 from subprocess import check_output, run
 import sys
 
-from parity import PIN, ROOT, COMPARE, V16_COMPARE, ACCOUNT_READERS, SURPLUS_COMPARE, source_functions
+from bid_fixture import build_bid_reference
+from controller_fixture import build_controller_reference
+from parity import (PIN, ROOT, COMPARE, V16_COMPARE, ACCOUNT_READERS, SURPLUS_COMPARE, BID_COMPARE,
+                    CONTROLLER_COMPARE, REWARD_COMPARE, GENESIS_COMPARE, DISTRIBUTION_COMPARE,
+                    TWAP_PROGRAM_COMPARE, source_functions)
 
 repo = Path(sys.argv[1]).resolve()
 wanted = {
@@ -16,26 +20,39 @@ wanted = {
     'distribution/src/lib.rs': ['entry_offset'],
     'setup/src/lib.rs': ['raw_supply'],
     'subledger/src/lib.rs': sorted(COMPARE["subledger"]),
-    'twap-program/src/lib.rs': sorted(COMPARE["twap-program"]),
+    'twap-program/src/lib.rs': sorted(COMPARE["twap-program"] - TWAP_PROGRAM_COMPARE),
     'residual-distributor/src/lib.rs': ['points_to_amount', 'trader_live_cap', 'floor_log2'],
     'twap/src/math.rs': ['floor_log2', 'log_time_weight', 'mul_div_floor'],
     'twap/src/surplus.rs': sorted(SURPLUS_COMPARE),
 }
+# Additional host drivers use separate type namespaces for each Rust crate.
+extra = {
+    'distribution/src/lib.rs': DISTRIBUTION_COMPARE,
+    'genesis-vote/src/lib.rs': GENESIS_COMPARE,
+    'residual-distributor/src/lib.rs': REWARD_COMPARE,
+    'twap-program/src/lib.rs': TWAP_PROGRAM_COMPARE,
+}
 parts = {}
+external = set()
 v16_symbols = set()
 reader_symbols = set()
 for path, start, end, name, testing in source_functions(repo):
+    crate = path.split('/')[0]
+    if not testing and ((crate == 'twap' and name in BID_COMPARE) or
+                        (crate == 'market-controller' and name in CONTROLLER_COMPARE) or
+                        (crate == 'setup' and name != 'raw_supply')):
+        external.add((crate, name))
     if not testing and path == 'twap/src/percolator_v16.rs':
         v16_symbols.add(name)
     if not testing and path == 'percolator-accounting/src/lib.rs' and name not in wanted[path]:
         reader_symbols.add(name)
-    if testing or name not in wanted.get(path, ()):
+    if testing or (name not in wanted.get(path, ()) and name not in extra.get(path, ())):
         continue
     lines = (repo/path).read_text(encoding='utf-8').splitlines()
     body = '\n'.join(lines[start-1:end])
     parts[path, name] = body
 
-if set(parts) != {(path, fn) for path, fs in wanted.items() for fn in fs}:
+if set(parts) != {(path, fn) for group in (wanted, extra) for path, fs in group.items() for fn in fs}:
     raise ValueError("Rust reference function missing")
 if v16_symbols != V16_COMPARE:
     raise ValueError("Unexpected v16 instruction builder inventory")
@@ -43,6 +60,7 @@ if reader_symbols != ACCOUNT_READERS:
     raise ValueError("Unexpected v16 accounting reader inventory")
 compared = {(path.split('/')[0], fn) for path, fn in parts} | {('twap', fn) for fn in v16_symbols}
 compared |= {('percolator-accounting', fn) for fn in reader_symbols}
+compared |= external
 if compared != {(c, fn) for c, names in COMPARE.items() for fn in names}:
     raise ValueError("Reference list disagrees with the inventory")
 
@@ -239,6 +257,37 @@ def compare(reference, lean_script, *, cargo=False):
     return len(rust)
 
 
+def crate_cases(crate, stem, lean_module, types, *, derives=(), prelude=()):
+    """Keep the original constants, fields and selected function bodies together."""
+    path = crate + '/src/lib.rs'
+    src = (repo/path).read_text(encoding='utf8')
+    kinds = r'u\d+|usize|\[u8; 8\]'
+    visibility = r'(?:pub )?'
+    if crate == 'twap-program':
+        # Public v16 offsets depend on the engine, outside the local book functions.
+        visibility = ''
+        kinds += r'|&\[u8\]|BookLayout'
+    constants = re.findall(rf'^{visibility}const \w+: (?:{kinds}) =[^;]+;', src, re.M)
+    fields = [('#[derive(Clone, Copy)]\n' if t in derives else '') + rust_type(src, t) for t in types]
+    names = COMPARE[crate] if crate == 'twap-program' else extra[path]
+    items = ['#![allow(dead_code)]', *constants, *fields, *prelude, *methods(path, sorted(names)),
+             (ROOT/'scripts'/(stem+'_reference.rs')).read_text(encoding='utf8')]
+    driver = out/(stem+'_reference.rs')
+    driver.write_text('\n'.join(items), encoding='utf8')
+    return compare(driver, lean_module + 'Differential.lean')
+
+
+def setup_cases():
+    project = out/'setup'
+    project.mkdir(exist_ok=True)
+    manifest = project/'Cargo.toml'
+    manifest.write_bytes((ROOT/'scripts/setup_reference.toml').read_bytes())
+    (project/'Cargo.lock').write_bytes((ROOT/'scripts/setup_reference.lock').read_bytes())
+    (project/'main.rs').write_bytes((repo/'setup/src/lib.rs').read_bytes() + b'\n' +
+                                    (ROOT/'scripts/setup_reference.rs').read_bytes())
+    return compare(manifest, 'SetupDifferential.lean', cargo=True)
+
+
 def account_readers():
     # Use the original accounting module verbatim, including private readers.
     # Only the wrapper's PORTFOLIO_ID_OFF requires a local constant adapter.
@@ -275,7 +324,31 @@ if v16_rows != 9 * 31:
 reader_rows = account_readers()
 if reader_rows != 691:
     raise SystemExit(f'Unexpected accounting output count {reader_rows}')
+groups = [
+    ('TWAP bids and configuration', len(BID_COMPARE), 704,
+     compare(build_bid_reference(repo, out), 'BidDifferential.lean')),
+    ('reward accounts, points and archives', len(REWARD_COMPARE), 2321,
+     crate_cases('residual-distributor', 'reward', 'Reward', ['Config', 'Stake', 'PortfolioArchive'],
+                 derives=['PortfolioArchive'], prelude=['mod percolator_accounting {\n' +
+                 rust_type(accounting, 'PortfolioRewardSnapshot') + '\n}'])),
+    ('Genesis Vote records and schedules', len(GENESIS_COMPARE), 3346,
+     crate_cases('genesis-vote', 'genesis', 'Genesis', ['Config', 'Ballot', 'ProposalVote'])),
+    ('distribution accounts and seeds', len(DISTRIBUTION_COMPARE), 668,
+     crate_cases('distribution', 'distribution', 'Distribution', ['Config', 'ProposalHeader'])),
+    ('controller addresses, admin and custody', len(CONTROLLER_COMPARE), 2151,
+     compare(build_controller_reference(repo, out, CONTROLLER_COMPARE), 'ControllerDifferential.lean')),
+    ('TWAP configuration, book layouts and executable pairs', len(TWAP_PROGRAM_COMPARE), 4829,
+     crate_cases('twap-program', 'twap_program', 'TwapProgram',
+                 ['Config', 'BookHeader', 'BookLayout', 'IntervalFraction'], derives=['BookLayout'])),
+    ('fixed-supply mint instruction plans', 3, 130, setup_cases()),
+]
+for label, _, expected, actual in groups:
+    if actual != expected:
+        raise SystemExit(f'{label}: expected {expected} rows, got {actual}')
 print(f"PASS  {len(v16_symbols)} v16 functions in {v16_rows} rows including keys, flags and instruction bytes")
 print(f"PASS  {len(reader_symbols)} v16 readers in {reader_rows} rows including balances, custody keys and read errors")
 print(f"PASS  {len(SURPLUS_COMPARE) - 3} additional TWAP functions in {surplus_rows} rows including losses, floor recovery and burns")
-print(f"PASS  {len(compared)} Rust functions from {PIN}, {rows + v16_rows + reader_rows} matching output rows")
+for label, count, _, actual in groups:
+    print(f'PASS  {count} additional functions in {actual} rows covering {label}')
+total_rows = rows + v16_rows + reader_rows + sum(g[3] for g in groups)
+print(f"PASS  {len(compared)} Rust functions from {PIN}, {total_rows} matching output rows")

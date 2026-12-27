@@ -102,7 +102,7 @@ jobs:
           mkdir -p "$tools"
           tar -xjf tools.tar.bz2 -C "$tools"
           test -x "$tools/rust/bin/rustc"
-      - name: Build the pinned v16 engine, subledger, TWAP and market controller
+      - name: Build the pinned v16 engine, subledger, TWAP, market controller and Genesis Vote
         run: |
           git init -q build/v16
           git -C build/v16 fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-prog.git da64be639168b496833dd4c701607a94fcb06b6c
@@ -117,6 +117,7 @@ jobs:
           cargo build-sbf --manifest-path build/rust-meta/subledger/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
           cargo build-sbf --manifest-path build/rust-meta/twap-program/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
           cargo build-sbf --manifest-path build/rust-meta/market-controller/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
+          cargo build-sbf --manifest-path build/rust-meta/genesis-vote/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
       - name: Compare signed insurance transactions in LiteSVM
         run: |
           python -m pip install --only-binary=solders solders==0.29.0
@@ -127,6 +128,7 @@ jobs:
           python -Bs scripts/twap_authorities.py build/rust-elf
           python -Bs scripts/twap_policy.py build/rust-elf
           python -Bs scripts/twap_book_init.py build/rust-elf
+          python -Bs scripts/genesis_assertions.py build/rust-elf
 
   dispatch:
     runs-on: ubuntu-24.04
@@ -167,10 +169,12 @@ jobs:
           git -C build/svm-dispatch fetch --no-tags --depth=1 https://github.com/aeyakovenko/lean-svm.git dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5
           git -C build/svm-dispatch checkout --quiet --detach FETCH_HEAD
 
-      - name: Compile dispatch and reproduce the upstream Incentives binary
+      - name: Compile both DSL programs and reproduce the upstream Incentives binary
         env:
           LEAN_JOBS: "2"
-        run: node scripts/incentives.cjs build/percolator-dispatch build/svm-dispatch --dispatch
+        run: |
+          node scripts/incentives.cjs build/percolator-dispatch build/svm-dispatch --dispatch
+          git diff --exit-code -- build/GenesisVote.so
 
       - name: Replay all decisions and vetoes against the dispatch pair
         run: |

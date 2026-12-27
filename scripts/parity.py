@@ -99,8 +99,56 @@ SURPLUS_COMPARE = set("""
     compare_bid_quality validate_fresh_bid compare_fraction apply_reversal
     validate_twap_interval_count validate_surplus_buy_burn_bps
 """.split())
+BID_COMPARE = set("""
+    default_market_0_pair default_market_risk_config associated_token_program_id
+    derive_associated_token_address derive_bid_escrow_pda TwapAuthorityChain::new
+    TwapAuthorityChain::pda_bump_seed TwapProgramConfig::initialize
+    TwapProgramConfig::initialize_with_buy_burn_bps TwapProgramConfig::reconfigure_domain
+    TwapProgramConfig::reconfigure_surplus_buy_burn_bps TwapProgramConfig::rotate_twap_program
+    TwapProgramConfig::market_0_default_schedule TwapProgramConfig::percolator_withdraw_accounts
+    TwapProgramConfig::accept_bids_permissionlessly TwapWithdrawAccounts::validate_for_market
+    BidRefundAtaSnapshot::valid_for BidRefundAtaSnapshot::validate RegisteredBid::with_refund_ata
+    EvictedBid::from_entry BidBook::new BidBook::place_bid BidBook::withdraw_bid
+    BidBook::close_bid_escrow BidBook::reusable_slot BidBook::active_bid_index_for
+    BidBook::weakest_active_bid require_nonzero ReusableTwapProgram::initialize_market_0_default
+    ReusableTwapProgram::initialize_with_schedule ReusableTwapProgram::accept_bids_permissionlessly
+    ReusableTwapProgram::rotate_twap_program ReusableTwapProgram::pulled_from_insurance
+    ReusableTwapProgram::burned_coin_atoms
+""".split())
+REWARD_COMPARE = set("""
+    replace_cohort_points cap_residual_points read_u128 validate_subledger_position read_subledger_principal
+    read_terminal_return_snapshot read_subledger_start_slot capital_points read_portfolio_residual residual_counter
+    read_portfolio_funding_flow funding_payer_counter Config::deserialize Config::serialize Config::market_allowed
+    Config::market_index Config::market_at Config::pool_allowed Config::trader_bps Config::cohort_supply
+    Config::cohort_points_mut Config::frozen_cohort_points PortfolioArchive::empty PortfolioArchive::deserialize
+    PortfolioArchive::serialize PortfolioArchive::validate_identity PortfolioArchive::add_live
+    PortfolioArchive::totals_with_live Stake::deserialize Stake::serialize pk config_seeds stake_family stake_seeds
+    take_u64 take_u16 take_pubkey
+""".split())
+GENESIS_COMPARE = set("""
+    config_seeds ballot_seeds sub_position_seeds proposal_seeds Config::deserialize Config::serialize
+    read_bootstrap_schedule Ballot::deserialize Ballot::serialize Ballot::has_live_ballot read_sub_position
+    read_sub_pool_outstanding terminal_refund_start_slot ProposalVote::deserialize ProposalVote::serialize
+""".split())
+DISTRIBUTION_COMPARE = set("""
+    config_seeds proposal_seeds Config::deserialize Config::serialize Config::is_sealed
+    ProposalHeader::deserialize ProposalHeader::serialize take_u64 take_u32
+""".split())
+CONTROLLER_COMPARE = set("""
+    controller_address asset_generation_witness_address shutdown_insurance_operator_address
+    retired_market_address signer_seeds validate_admin_instruction_data validate_trade_fee_update
+    validate_permissionless_resolve_update restart_asset_index generation_bound_asset
+    retired_market_marker_state controller_bump validate_twap_custody_admin
+    validate_subledger_custody_admin validate_constrained_custody_admin
+""".split())
+TWAP_PROGRAM_COMPARE = set("""
+    config_seeds authority_seeds validate_metadao_squads_control Config::deserialize Config::serialize
+    validate_exit_config BookLayout::size BookLayout::slot_off BookLayout::has_cancel_clock decode_book_header
+    load_book_header load_exit_book_header executable_integer_pair simplest_interval_fraction
+    consider_larger_pair max_executable_integer_pair
+""".split())
 COMPARE = {
-    "market-controller": {"admin_tag_allowed"},
+    "market-controller": CONTROLLER_COMPARE | {"admin_tag_allowed"},
     "subledger": {
         "supported_pool_size", "supported_position_size", "add_mod", "mint_shares",
         "mint_shares_with_virtual_offset", "redeem_shares", "redeem_shares_with_virtual_offset",
@@ -116,26 +164,26 @@ COMPARE = {
         "Pool::serialize", "Pool::deserialize", "Pool::is_insurance", "Pool::owner_claims_cleared",
         "PoolSeedBytes::new", "PoolSeedBytes::signer_seeds", "Position::serialize", "Position::deserialize",
     },
-    "twap-program": {"cmp_bid", "cmp_rate", "wide_product", "mul_div_floor",
+    "twap-program": TWAP_PROGRAM_COMPARE | {"cmp_bid", "cmp_rate", "wide_product", "mul_div_floor",
                      "slot_off", "book_rd_key", "book_rd_u128", "book_rd_u64", "book_wr_u128",
                      "as_u64","gcd_u64"},
     "percolator-accounting": ACCOUNT_READERS | {"balanced_insurance_domains", "plan_insurance_withdrawal_to_domains"},
-    "genesis-vote": {"vote_weight"},
-    "distribution": {"entry_offset"},
-    "setup": {"raw_supply"},
-    "residual-distributor": {"points_to_amount", "trader_live_cap", "floor_log2"},
-    "twap": V16_COMPARE | SURPLUS_COMPARE | {"floor_log2", "log_time_weight", "mul_div_floor"},
+    "genesis-vote": GENESIS_COMPARE | {"vote_weight"},
+    "distribution": DISTRIBUTION_COMPARE | {"entry_offset"},
+    "setup": {"raw_supply", "default_raw_supply", "init_fixed_supply_coin_ixs", "default_init_coin_ixs"},
+    "residual-distributor": REWARD_COMPARE | {"points_to_amount", "trader_live_cap", "floor_log2"},
+    "twap": V16_COMPARE | SURPLUS_COMPARE | BID_COMPARE | {"floor_log2", "log_time_weight", "mul_div_floor"},
 }
 GAP = {
     "distribution": "Create and authenticate the original PDAs and run the Rust-layout SPL instructions.",
-    "genesis-vote": "Connect ballot and proposal accounts to the original subledger and distribution CPIs.",
+    "genesis-vote": "Two [read-only assertions](../dispatch/DecisionGov/GenesisVote.lean) run as Handler DSL instructions. Configuration, ballot changes, proposal registration, trigger and retirement still need their original program paths.",
     "market-controller": "InitMarket calls both a test probe and the [v16 engine](../RUNTIME.md#v16-market-initialization). Other handlers model transfers, custody and retirement with external runtime facts.",
     "percolator-accounting": "The [Rust reader](../scripts/accounting_reference.rs) uses the pinned engine's native field offsets. The [Lean driver](../scripts/AccountingDifferential.lean) supplies its own layout and compares the same synthetic bytes, including read error categories. The production caller must still supply the correct layout and authenticate account owners.",
     "residual-distributor": "Verify live and archived portfolio bindings against real engine layouts and implement account execution for registration, crystallization, freeze and claim.",
-    "setup": "Run the Lean-generated initialization plan against a bank and compare instruction bytes.",
+    "setup": "The [SDK comparison](../scripts/setup_reference.rs) checks all six instructions including rent, keys, privileges and data. Execution of these plans in a bank remains separate.",
     "sim": "Replay the original farm scenarios against the same market and token accounts.",
     "subledger": "The executables cover locks, principal checks and a [v16 insurance profile](../RUNTIME.md#insurance-pool) including losses, surplus, share resets and the TWAP handoff. Legacy exits, reserved collateral and terminal returns remain outside that profile. A 96-byte position has no persistent lock bit.",
-    "twap": "The [surplus driver](../scripts/surplus_reference.rs) compares host-side losses, floor recovery, bid ordering, scheduled pulls and burns. Test PDA derivation, escrow and the remaining bid-book transitions against the pinned client.",
+    "twap": "The [surplus driver](../scripts/surplus_reference.rs) compares losses, floor recovery, scheduled pulls and burns. The [bid driver](../scripts/bid_reference.rs) compares book transitions and configuration. Both sides use a [Solana address table](../scripts/bid_fixture.py) indexed by program and individual seeds. Signed escrow and settlement are tracked under twap-program.",
     "twap-program": "The executable covers configuration and book creation, six Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, bid escrow, auction settlement, burn and shutdown on the runtime.",
 }
 
@@ -373,6 +421,10 @@ def generate(repo):
                           " · [test](../results/insurance-v16.txt)")
             if INSURANCE_RUNTIME[symbol] == "InsurancePoolProgram":
                 reference += " · [loss and yield](../results/insurance-loss.txt)"
+        if crate == "genesis-vote" and symbol in ("validate_config_identity", "assert_executed",
+                                                  "assert_bootstrap_ended", "process_instruction"):
+            reference += (" · [sBPF](../dispatch/DecisionGov/GenesisVote.lean)"
+                          " · [test](../results/genesis-assertions.txt)")
         if crate == "subledger" and symbol == "process_handoff_to_twap":
             reference += " · [sBPF](../DecisionGov/InsuranceCustody.lean) · [test](../results/insurance-custody.txt)"
         if crate == "twap-program" and symbol in ("process_accept_from_subledger",
@@ -407,7 +459,8 @@ def generate(repo):
         "- **Compared** means the [differential runner](scripts/differential.py) executes the pinned Rust function and "
         "checks the Lean result on finite inputs. The [output](results/differential.txt) counts rows, not proofs. "
         "The harness supplies type aliases, constants, a minimal error type and stand-ins for keys, account metadata and instructions. "
-        "The 40 v16 functions include helpers exercised through the builders. Checks compare success or rejection "
+        "Private helpers count when exercised through the compared operations. Address fixtures use Solana "
+        "derivations indexed by the program and ordered seeds. Checks compare success or rejection "
         "and returned values. The accounting reader cases additionally match read error categories. "
         "This does not establish equivalence for all inputs.",
         "- **Model** maps to a Lean calculation, codec, state transition or instruction plan. "

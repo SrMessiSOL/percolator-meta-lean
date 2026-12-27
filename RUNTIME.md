@@ -1,9 +1,10 @@
 # Signed runtime tests
 
-The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 20 of 67 original instruction tags exercised in four separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
+The [Rust inventory](PORTING.md) counts functions. The [instruction inventory](RUNTIME_COVERAGE.md) tracks 22 of 67 original instruction tags exercised in five separately compiled Lean binaries. A local bank supplies initialized accounts, simulated time and disposable keys. The transactions use signature verification. None of these binaries is a complete substitute for its Rust program. No deployment, RPC or user funds are needed.
 
 | Program | Original tag | Test evidence |
 |---|---|---|
+| Genesis Vote | 5, 6 | The [read-only assertions](#genesis-vote) check a specific proposal or a bootstrap deadline. Both banks retain the full input account contents. |
 | Subledger | 6 | Both signers must authorize a position lock change. The test compares the entire account after success and after rejection. |
 | Subledger | 10, 11 | A pool with no remaining owner claims and a principal-backed pool have separate predicates. The program checks the canonical key and bump for all seven seed schemes. |
 | Subledger insurance | 3, 7 | Create a current 272-byte Genesis pool with an explicit schedule and transfer all three insurance and administration roles to its PDA. |
@@ -75,15 +76,15 @@ python -Bs scripts/market_v16.py --program build/v16/target/deploy/percolator_pr
 | Subledger | 265 | 201 | Pool and, on lock instructions, position |
 | TWAP | 75 | 56 | Configuration and bid book |
 
-The TWAP count includes Squads replays and blocked execution after a failed vote. Some refusals occur before the inner instruction runs. These counts describe transaction outcomes, including repeated inputs. They do not increase the 180 functions in the differential inventory. The tests exclude numeric error codes, transaction fees and compute units from the comparison.
+The TWAP count includes Squads replays and blocked execution after a failed vote. Some refusals occur before the inner instruction runs. These counts describe transaction outcomes, including repeated inputs. They do not increase the number of functions in the differential inventory. The tests exclude numeric error codes, transaction fees and compute units from the comparison.
 
-To reproduce after the preceding v16 build, use the clean Rust checkout from the [inventory](PORTING.md) as `build/original`. [prepare_reference.py](scripts/prepare_reference.py) copies the pinned sources into a new workspace, limits the members to the three programs and accounting, drops dev dependencies and replaces the original machine-local dependency URL with the same v16 revision. Cargo updates the engine lockfile copy for these members before building with the locked graph. Run only with binaries from a trusted build. The local harness reports their hashes and does not authenticate arbitrary files.
+To reproduce after the preceding v16 build, use the clean Rust checkout from the [inventory](PORTING.md) as `build/original`. [prepare_reference.py](scripts/prepare_reference.py) copies the pinned sources into a new workspace, limits the members to the four programs and accounting, drops dev dependencies and replaces the original machine-local dependency URL with the same v16 revision. Cargo updates the engine lockfile copy for these members before building with the locked graph. Run only with binaries from a trusted build. The local harness reports their hashes and does not authenticate arbitrary files.
 
 ```sh
 python -Bs scripts/prepare_reference.py build/original build/v16 build/rust-meta
 export CARGO_TARGET_DIR="$PWD/build/v16/target"
 cargo metadata --manifest-path build/rust-meta/Cargo.toml --format-version 1 > /dev/null
-for program in market-controller twap-program subledger; do
+for program in market-controller twap-program subledger genesis-vote; do
   cargo build-sbf --manifest-path "build/rust-meta/$program/Cargo.toml" -- --locked
 done
 export LEAN_PATH="$PWD/build/test"
@@ -147,11 +148,25 @@ python -Bs scripts/twap_policy.py "$CARGO_TARGET_DIR/deploy"
 python -Bs scripts/twap_book_init.py "$CARGO_TARGET_DIR/deploy"
 ```
 
+## Genesis Vote
+
+The [two Handler declarations](dispatch/DecisionGov/GenesisVote.lean) implement the original Rust read-only assertions. Tag 5 checks the proposal's execution byte and its binding to the configuration. Tag 6 accepts at or after the configured end slot and checks the subledger pool's key and owner. Consumers still need to check market resolution and balances separately.
+
+The [Lean theorem](dispatch/DecisionGov/GenesisVoteProofs.lean) derives the corresponding condition for each successful opcode-table run under Agave bounds. It also proves unchanged account views and zero CPI calls. The outer guard checks the five config seeds, bump and proposal address. The variable-length PDA derivations, outer wrapper and compiled binary remain outside that theorem.
+
+After building the Rust references above and the DSL programs below, run
+
+```sh
+python -Bs scripts/genesis_assertions.py "$CARGO_TARGET_DIR/deploy"
+```
+
+The [paired replay](results/genesis-assertions.txt) uses the same signed transaction in two isolated banks for every case. It covers 20 accepted and 78 rejected calls, including alternate PDAs, exact and extended account lengths, flag combinations and deadline boundaries. The Lean binary handles two of seven tags. Its size cannot be compared directly with the complete Rust binary.
+
 ## Dispatch compatibility
 
-The [history proof](GOVERNANCE.md) uses the same pinned checkout and cache. Add `--modules-only` to the Node command below to check the theorems without emitting either binary.
+The [history proof](GOVERNANCE.md) uses the same pinned checkout and cache. Add `--modules-only` to the Node command below to check the theorems without emitting binaries.
 
-The dispatch job builds only the governance producer and Incentives consumer for [Percolator Lean at 26b0e06](https://github.com/aeyakovenko/percolator-lean/tree/26b0e06d26e6dd5a732229a7dab22d486603645c). It uses that checkout's [LeanSVM at dea58df](https://github.com/aeyakovenko/lean-svm/tree/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5). It retains the four-program regression profile at 8504f03 separately.
+The dispatch job builds Genesis Vote alongside the governance producer and Incentives consumer for [Percolator Lean at 26b0e06](https://github.com/aeyakovenko/percolator-lean/tree/26b0e06d26e6dd5a732229a7dab22d486603645c). It uses that checkout's [LeanSVM at dea58df](https://github.com/aeyakovenko/lean-svm/tree/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5). It retains the four-program regression profile at 8504f03 separately.
 
 With both clean checkouts at the indicated revisions and the same external fixtures available, run
 
@@ -164,6 +179,7 @@ python -Bs scripts/governance_scope.py build/dispatch-profile
 
 | Program | Entry | SHA-256 |
 |---|---|---|
+| [Genesis Vote](dispatch/DecisionGov/GenesisVote.lean) | `DecisionGov.GenesisVote.dispatch` | `1ba6cf6cecf30073137ee8f6756e3c846f20de9208630f2f071950679136e203` |
 | [Typed producer](dispatch/Percolator/GovernanceModule.lean) | `Percolator.GovernanceModule.dispatch` | `6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26` |
 | Upstream consumer | `Percolator.Incentives.entry` | `c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490` |
 

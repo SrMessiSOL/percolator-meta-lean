@@ -7,16 +7,17 @@
 
 Insured Genesis uses Percolator's full Core program. A ballot records nominal deposits into the [insurance pool](INSURANCE.md). A withdrawal pays the value of the receipt, which can fall to zero. All tokens and signers are disposable. No programs were deployed and no transaction was sent to a public network.
 
-The [function inventory](PORTING.md) covers all 431 Rust functions outside tests. Of these, **180 (41.8%)** have been compared with Lean on finite inputs. The [8,367 matching rows](results/differential.txt) include instruction builders, account formats, insurance pricing, domain accounting and TWAP burn planning. The remaining 120 models and 131 partial implementations still need comparisons. These numbers measure test coverage by function. They cannot measure how much of the deployed protocol would work.
+The [function inventory](PORTING.md) covers all 431 Rust functions outside tests. Of these, **309 (71.7%)** have been compared with Lean on finite inputs. The [22,516 matching rows](results/differential.txt) include instruction builders, account formats, insurance pricing, residual rewards, Genesis voting schedules, TWAP bid books and auction math. The remaining 122 functions have partial implementations. The counts give equal weight to a helper and an entire instruction. They measure test coverage by function.
 
 ### Original program instructions
 
-Four Lean binaries exercise [20 of 67 active instruction tags](RUNTIME_COVERAGE.md) across three of the six original Rust programs. The two subledger binaries are separate test profiles loaded at the same address in independent banks. Tags count once even when only some paths have been tested.
+Five Lean binaries exercise [22 of 67 active instruction tags](RUNTIME_COVERAGE.md) across four of the six original Rust programs. The two subledger binaries are separate test profiles loaded at the same address in independent banks. Tags count once even when only some paths have been tested.
 
 The [original replay](results/compare-programs.txt) covers 343 signed transaction outcomes. The [insurance and custody replays](RUNTIME.md#insurance-pool) compare another 148 records using the same Rust v16 engine. TWAP now has [34 initialization comparisons](results/twap-authorities.txt) and [70 policy comparisons](results/twap-policy.txt). The custody suite also replays 22 cases for each of two independently initialized authorities.
 
 | Program | Signed execution | Boundary |
 |---|---|---|
+| [Genesis Vote](dispatch/DecisionGov/GenesisVote.lean) | [98 signed cases](results/genesis-assertions.txt) check execution of a particular proposal and expiration of the bootstrap window. | Two read-only Handler DSL instructions. The remaining five Rust voting instructions still need executable ports. |
 | [Subledger](DecisionGov/SubledgerProgram.lean) | Vote lock and unlock, principal present or cleared | Legacy 96-byte positions cannot retain a lock. |
 | [Insurance pool](DecisionGov/InsuranceProgram.lean) | Create the pool, take custody, deposit, redeem, recapitalize and hand off to TWAP | One live asset and both policies. [Losses and yield](results/insurance-loss.txt) are synthetic changes between signed transactions. |
 | [TWAP](DecisionGov/TwapProgram.lean) | Initialize the config and [auction book](results/twap-book-init.txt), change six settings through Squads, accept and return custody. | [Lean-initialized custody](results/twap-authorities.txt) uses a one-member Squads fixture with a seven-day timelock. Terminal recovery, bids, auction execution and on-chain buybacks remain outside this profile. |

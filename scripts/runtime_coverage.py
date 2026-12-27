@@ -24,6 +24,10 @@ CONFIG = ('Twap', 'twap_authorities', 'twap-authorities',
           'Comparing Rust and Lean.', 'PASS  InitConfig accept', 'PASS  InitConfig matrix,')
 POLICY = ('Twap', 'twap_policy', 'twap-policy', 'Twap.so  ')
 TESTED = {
+    ('genesis-vote', 5): ('GenesisVote.assertExecuted', ('GenesisVote', 'genesis_assertions',
+                          'genesis-assertions', 'PASS  Genesis AssertExecuted (tag 5) Rust/Lean')),
+    ('genesis-vote', 6): ('GenesisVote.assertBootstrapEnded', ('GenesisVote', 'genesis_assertions',
+                          'genesis-assertions', 'PASS  Genesis AssertBootstrapEnded (tag 6) Rust/Lean')),
     ('market-controller', 1): ('MarketProgram.dispatch', MARKET),
     ('subledger', 3): ('InsuranceSetup.init', POOL),
     ('subledger', 4): ('InsurancePoolProgram.flow', POOL),
@@ -81,7 +85,8 @@ def inventory(repo):
 def evidence(key):
     handler, (binary, script, report, *markers) = TESTED[key]
     module, function = handler.split('.')
-    src = f'DecisionGov/{module}.lean'
+    prefix = 'dispatch/' if module == 'GenesisVote' else ''
+    src = f'{prefix}DecisionGov/{module}.lean'
     test = f'scripts/{script}.py'
     log = f'results/{report}.txt'
     elf = f'build/{binary}.so'

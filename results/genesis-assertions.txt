@@ -1,0 +1,4 @@
+genesis_vote_program.so  126120 bytes  sha256=523b72ca1e9a546ee3bdafc55708d171b9c89e5ae2907bdb568f32d1b6d2f172
+GenesisVote.so  5024 bytes  sha256=1ba6cf6cecf30073137ee8f6756e3c846f20de9208630f2f071950679136e203
+PASS  Genesis AssertExecuted (tag 5) Rust/Lean 53 signed cases, 10 accepted, 43 rejected, all input accounts unchanged
+PASS  Genesis AssertBootstrapEnded (tag 6) Rust/Lean 45 signed cases, 10 accepted, 35 rejected, all input accounts unchanged

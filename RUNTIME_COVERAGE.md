@@ -1,13 +1,13 @@
 # Signed instruction coverage
 
-**20 of 67 Rust instruction tags (29.9%)** have a signed Lean and Rust comparison in local LiteSVM banks. Each tag counts once per program, regardless of how many cases ran. This measures the breadth of testing. It does not measure overall completion or establish equivalence for all inputs.
+**22 of 67 Rust instruction tags (32.8%)** have a signed Lean and Rust comparison in local LiteSVM banks. Each tag counts once per program, regardless of how many cases ran. This measures the breadth of testing. It does not measure overall completion or establish equivalence for all inputs.
 
 The denominator comes from the six program entrypoints in [percolator-meta at `d1a147cc36d3`](https://github.com/aeyakovenko/percolator-meta/tree/d1a147cc36d3302fc2115d77a8adae7b4fa87241). It excludes unused numbers, library helpers and instructions sent to the external v16 engine. The [function inventory](PORTING.md) and the [Percolator Lean governance adapter](INTEGRATION.md) use different units and are tracked separately.
 
 | Rust program | Compared | Tags with signed comparisons | Other active tags |
 |---|---:|---|---|
 | [distribution](port/distribution.md) | 0/6 | None | 0, 1, 2, 3, 4, 5 |
-| [genesis-vote](port/genesis-vote.md) | 0/7 | None | 0, 2, 3, 4, 5, 6, 7 |
+| [genesis-vote](port/genesis-vote.md) | 2/7 | 5, 6 | 0, 2, 3, 4, 7 |
 | [market-controller](port/market-controller.md) | 1/12 | 1 | 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 |
 | [residual-distributor](port/residual-distributor.md) | 0/7 | None | 0, 1, 2, 4, 5, 6, 7 |
 | [subledger](port/subledger.md) | 9/14 | 3, 4, 5, 6, 7, 8, 10, 11, 13 | 0, 1, 2, 9, 12 |
@@ -19,6 +19,8 @@ Each row requires at least one accepted transaction reaching that Lean handler. 
 
 | Program | Tag | Rust dispatch | Lean handler | Binary | Evidence |
 |---|---:|---|---|---|---|
+| genesis-vote | 5 | [`IX_ASSERT_EXECUTED`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/genesis-vote/src/lib.rs#L427) | [`GenesisVote.assertExecuted`](dispatch/DecisionGov/GenesisVote.lean) | [GenesisVote.so](build/GenesisVote.so) | [Test](scripts/genesis_assertions.py) · [Result](results/genesis-assertions.txt) |
+| genesis-vote | 6 | [`IX_ASSERT_BOOTSTRAP_ENDED`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/genesis-vote/src/lib.rs#L428) | [`GenesisVote.assertBootstrapEnded`](dispatch/DecisionGov/GenesisVote.lean) | [GenesisVote.so](build/GenesisVote.so) | [Test](scripts/genesis_assertions.py) · [Result](results/genesis-assertions.txt) |
 | market-controller | 1 | [`IX_INIT_MARKET`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/market-controller/src/lib.rs#L674) | [`MarketProgram.dispatch`](DecisionGov/MarketProgram.lean) | [Market.so](build/Market.so) | [Test](scripts/compare_programs.py) · [Result](results/compare-programs.txt) |
 | subledger | 3 | [`IX_INIT_INSURANCE_POOL`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/subledger/src/lib.rs#L1320) | [`InsuranceSetup.init`](DecisionGov/InsuranceSetup.lean) | [InsurancePool.so](build/InsurancePool.so) | [Test](scripts/insurance_v16.py) · [Result](results/insurance-v16.txt) |
 | subledger | 4 | [`IX_INSURANCE_DEPOSIT`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/subledger/src/lib.rs#L1321) | [`InsurancePoolProgram.flow`](DecisionGov/InsurancePoolProgram.lean) | [InsurancePool.so](build/InsurancePool.so) | [Test](scripts/insurance_v16.py) · [Result](results/insurance-v16.txt) |

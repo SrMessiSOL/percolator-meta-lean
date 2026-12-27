@@ -1,4 +1,11 @@
 PASS  40 v16 functions in 279 rows including keys, flags and instruction bytes
 PASS  33 v16 readers in 691 rows including balances, custody keys and read errors
 PASS  38 additional TWAP functions in 751 rows including losses, floor recovery and burns
-PASS  180 Rust functions from d1a147cc36d3302fc2115d77a8adae7b4fa87241, 8367 matching output rows
+PASS  34 additional functions in 704 rows covering TWAP bids and configuration
+PASS  37 additional functions in 2321 rows covering reward accounts, points and archives
+PASS  15 additional functions in 3346 rows covering Genesis Vote records and schedules
+PASS  9 additional functions in 668 rows covering distribution accounts and seeds
+PASS  15 additional functions in 2151 rows covering controller addresses, admin and custody
+PASS  16 additional functions in 4829 rows covering TWAP configuration, book layouts and executable pairs
+PASS  3 additional functions in 130 rows covering fixed-supply mint instruction plans
+PASS  309 Rust functions from d1a147cc36d3302fc2115d77a8adae7b4fa87241, 22516 matching output rows
