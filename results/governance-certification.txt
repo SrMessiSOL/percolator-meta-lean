@@ -1,0 +1,39 @@
+Strict compiler checks for the dispatch interface
+Lean 4.36.0
+percolator-lean 26b0e06d26e6dd5a732229a7dab22d486603645c
+lean-svm dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5
+Reproduce with node scripts/incentives.cjs ../percolator-dispatch ../svm-dispatch --dispatch
+scripts/certify.lean uses compileEntrypointCertifiedWith .strict for both entries.
+The read-bounds checker reports separately. This build has no --require-read-bounds or --kernel-proof flag.
+
+[lean-svm] Compiled Percolator.GovernanceModule.dispatch (sBPF v3)
+  instructions : 3314 (helpers: 17)
+  .text size   : 26512 bytes
+  .rodata size : 0 bytes
+  stack frame  : 168 bytes (spills: 121)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 26848 bytes
+  ELF verify   : PASSED (sBPF v3 headers, load segments, and .text roundtrip)
+  translation  : CERTIFIED (lowering certificate accepted)
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 101 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 26848 B, 0 unverified peephole rewrites)
+  read-bounds  : NOT CERTIFIED (checkDataLenBounds found no certificate)
+  output       : build/dispatch-profile/governance_module.so
+  SHA-256      : da30ca8c5ac71c42b56bdca45c2a80e6b3bbb7bd4596f24271e0bd7788361d21
+
+[lean-svm] Compiled Percolator.Incentives.entry (sBPF v3)
+  instructions : 7591 (helpers: 28)
+  .text size   : 60728 bytes
+  .rodata size : 0 bytes
+  stack frame  : 280 bytes (spills: 372)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 61064 bytes
+  ELF verify   : PASSED (sBPF v3 headers, load segments, and .text roundtrip)
+  translation  : CERTIFIED (lowering certificate accepted)
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 155 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 61064 B, 0 unverified peephole rewrites)
+  read-bounds  : NOT CERTIFIED (checkDataLenBounds found no certificate)
+  output       : build/dispatch-profile/incentives_module.so
+  SHA-256      : c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490

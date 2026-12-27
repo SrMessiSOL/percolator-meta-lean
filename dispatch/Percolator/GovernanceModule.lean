@@ -5,7 +5,8 @@ import LeanSVM.Verify.DslPubkeyQuery
 import LeanSVM.Verify.DslCreateRecordCore
 import LeanSVM.Svm.AccountsMacro
 import Percolator.Governance.Impl.Layout
-import DecisionGov.Adapter
+import DecisionGov.Identities
+import DecisionGov.Policy
 
 /-! Decision market producer for Percolator's dispatch profile. -/
 set_option autoImplicit false
@@ -222,22 +223,28 @@ open LeanSVM.AccountView in
   DecisionGov.Adapter.identities v e f s t
 
 def handleAdd (input : Ptr) : SolanaM Unit :=
-  dsl_entry addTargetHandler getClockSlot bad input
+  unroll_entry (CheckedDispatch.exactly count
+    (fun i => Handler.entry addTargetHandler getClockSlot bad i) Err.invalidArgument input)
 
 def handleParameter (input : Ptr) : SolanaM Unit :=
-  dsl_entry parameterHandler getClockSlot bad input
+  unroll_entry (CheckedDispatch.exactly count
+    (fun i => Handler.entry parameterHandler getClockSlot bad i) Err.invalidArgument input)
 
 def handleRevoke (input : Ptr) : SolanaM Unit :=
-  dsl_entry revokeHandler getClockSlot bad input
+  unroll_entry (CheckedDispatch.exactly count
+    (fun i => Handler.entry revokeHandler getClockSlot bad i) Err.invalidArgument input)
 
 def rows : CheckedDispatch.OpcodeRows :=
   [(ADD_TARGET, handleAdd), (SET_WEIGHT, handleParameter), (SET_RATE, handleParameter), (VETO, handleRevoke)]
 
+/-- The four decision rows share this entry after address authentication. -/
+def decisions (input : Ptr) : SolanaM Unit :=
+  unroll_entry (CheckedDispatch.dispatchRows rows Err.invalidInstructionData input)
+
 def dispatch (input : Ptr) : SolanaM Unit := do
   if (← Input.numAccounts input) == 3 then
     return ← reserveReceipt input
-  CheckedDispatch.exactly count (fun i => do
-    authenticate i
-    unroll_entry (CheckedDispatch.dispatchRows rows Err.invalidInstructionData i)) Err.invalidArgument input
+  authenticate input
+  decisions input
 
 end Percolator.GovernanceModule

@@ -1,6 +1,7 @@
 import Percolator.DecisionReads
 import Percolator.DecisionProofs
 import LeanSVM.Verify.TransactionHandler
+import LeanSVM.Verify.PromiseHandler
 
 /-! Successful runs of the adapter's opcode table, at the lean-svm handler boundary. -/
 set_option autoImplicit false
@@ -68,6 +69,20 @@ private theorem executed {α : Type} {len : UInt64} (h : UInt64 → Handler 1 (F
     exact receiptSat sat
   · simpa only [List.ofFn_succ, List.ofFn_zero, target] using wrote
 
+set_option maxRecDepth 8192
+
+theorem handleParameter_eq : handleParameter =
+    CheckedDispatch.exactly count (Handler.entry parameterHandler getClockSlot Err.invalidAccountData)
+      Err.invalidArgument := funext fun _ => DslEvent.verifiedBody_eq _ _
+
+theorem handleAdd_eq : handleAdd =
+    CheckedDispatch.exactly count (Handler.entry addTargetHandler getClockSlot Err.invalidAccountData)
+      Err.invalidArgument := funext fun _ => DslEvent.verifiedBody_eq _ _
+
+theorem handleRevoke_eq : handleRevoke =
+    CheckedDispatch.exactly count (Handler.entry revokeHandler getClockSlot Err.invalidAccountData)
+      Err.invalidArgument := funext fun _ => DslEvent.verifiedBody_eq _ _
+
 set_option maxRecDepth 4096 in
 theorem handlerStep (bounds : AgaveTxBounds c ms sg ix) (key : AddressChecked address gov c ms sg ix)
     (ran : RanCalling (CheckedDispatch.dispatchRows rows Err.invalidInstructionData) c ms sg ix gov c' calls) :
@@ -75,23 +90,23 @@ theorem handlerStep (bounds : AgaveTxBounds c ms sg ix) (key : AddressChecked ad
   have parameter (op : byteArrayRead ix 0 ≠ VETO)
       (run : RanCalling handleParameter c ms sg ix gov c' calls) :
       Step address (project gov c) (project gov c') ∧ calls = [] := by
-    rw [show handleParameter = Handler.entry parameterHandler getClockSlot Err.invalidAccountData by
-      funext i; unfold handleParameter; exact DslEvent.verifiedBody_eq ..] at run
+    rw [handleParameter_eq] at run
+    obtain ⟨_, run⟩ := RanCalling.exactly bounds run
     obtain ⟨x, d, saw, _, read, ok, f, silent⟩ := executed parameterHandler
       (parameterHandler_safe _) (parameterHandler_bounded _) (fun _ _ _ => rfl) 391 rfl rfl bounds run
     exact ⟨parameterStep d _ (parameterInput saw read (key op x saw)) ok f, silent⟩
   obtain ⟨_, handler, member, ran⟩ := RanCalling.row bounds ran
   simp only [rows, List.mem_cons, List.not_mem_nil, Prod.mk.injEq, or_false] at member
   rcases member with ⟨op, rfl⟩ | ⟨op, rfl⟩ | ⟨op, rfl⟩ | ⟨_, rfl⟩
-  · rw [show handleAdd = Handler.entry addTargetHandler getClockSlot Err.invalidAccountData by
-      funext i; unfold handleAdd; exact DslEvent.verifiedBody_eq ..] at ran
+  · rw [handleAdd_eq] at ran
+    obtain ⟨_, ran⟩ := RanCalling.exactly bounds ran
     obtain ⟨x, t, saw, _, read, ok, f, silent⟩ := executed addTargetHandler
       (addTargetHandler_safe _) (addTargetHandler_bounded _) (fun _ _ _ => rfl) 424 rfl rfl bounds ran
     exact ⟨targetStep t _ (targetInput saw read (key (by rw [op]; decide) x saw)) ok f, silent⟩
   · exact parameter (by rw [op]; decide) ran
   · exact parameter (by rw [op]; decide) ran
-  · rw [show handleRevoke = Handler.entry revokeHandler getClockSlot Err.invalidAccountData by
-      funext i; unfold handleRevoke; exact DslEvent.verifiedBody_eq ..] at ran
+  · rw [handleRevoke_eq] at ran
+    obtain ⟨_, ran⟩ := RanCalling.exactly bounds ran
     obtain ⟨_, v, saw, sat, read, ok, f, silent⟩ := executed revokeHandler
       (revokeHandler_safe _) (revokeHandler_bounded _) (fun _ _ _ => rfl) 391 rfl rfl bounds ran
     exact ⟨vetoStep address v _ (vetoInput saw sat read f.size) ok f, silent⟩

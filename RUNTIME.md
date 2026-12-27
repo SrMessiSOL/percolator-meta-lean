@@ -198,10 +198,12 @@ python -Bs scripts/governance_scope.py build/dispatch-profile
 |---|---|---|
 | [Distribution](dispatch/DecisionGov/Distribution/Program.lean) | `DecisionGov.Distribution.dispatch` | `f9a688b53271e48ab48d8d60626b644b48d3411b4047bbc445435b8eab34e189` |
 | [Genesis Vote](dispatch/DecisionGov/GenesisVoteDispatch.lean) | `DecisionGov.GenesisVote.combined` | `e4757a311e18933d1a95e7662c5874cd5c45c8c76bd057394010f7f0a3040de0` |
-| [Typed producer](dispatch/Percolator/GovernanceModule.lean) | `Percolator.GovernanceModule.dispatch` | `6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26` |
+| [Typed producer](dispatch/Percolator/GovernanceModule.lean) | `Percolator.GovernanceModule.dispatch` | `da30ca8c5ac71c42b56bdca45c2a80e6b3bbb7bd4596f24271e0bd7788361d21` |
 | Upstream consumer | `Percolator.Incentives.entry` | `c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490` |
 
-The build verifies the consumer against upstream's manifest. Both binaries are checked before the [decision and veto tests](INTEGRATION.md). The producer uses standard LeanSVM compilation. The comparison emitter does not generate a kernel certificate. These tests do not exercise the new revision's Core and Insurance programs or migrate coin-voting accounts.
+The build verifies the consumer against upstream's manifest. Both binaries are checked before the [decision and veto tests](INTEGRATION.md). The [build script](scripts/certify.lean) uses the same strict driver as [lean-svm build --certify](https://github.com/aeyakovenko/lean-svm/blob/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5/Main.lean#L209-L230) for both programs, following [Percolator's build](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/scripts/build-and-test.sh#L55-L56). It checks translation, lowering, optimization and refinement and writes only the certified pre-peephole bytes. The [build report](results/governance-certification.txt) lists the separate read-bounds result for each program. We do not enable `--require-read-bounds` or generate a separate `--kernel-proof` artifact. The [pinned read-bounds checker](https://github.com/aeyakovenko/lean-svm/blob/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5/LeanSVM/Compiler/DataLenBoundsCertify.lean#L1-L9) documents a limitation for writes through stack buffers. The adapter uses such a buffer for address derivation. A missing certificate leaves this property open. The [Lean promises](GOVERNANCE.md) cover source-level behavior. Compiler validation does not extend these promises to other entrypoints.
+
+Genesis Vote, Distribution and the older four-program profile use their original emitters. These tests do not exercise the new revision's Core and Insurance programs or migrate coin-voting accounts.
 
 ## What still needs execution
 

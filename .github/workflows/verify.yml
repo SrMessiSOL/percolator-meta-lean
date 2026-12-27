@@ -137,7 +137,7 @@ jobs:
 
   dispatch:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -174,12 +174,12 @@ jobs:
           git -C build/svm-dispatch fetch --no-tags --depth=1 https://github.com/aeyakovenko/lean-svm.git dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5
           git -C build/svm-dispatch checkout --quiet --detach FETCH_HEAD
 
-      - name: Rebuild governance, Genesis Vote, Distribution and the upstream Incentives binary
+      - name: Certify governance and Incentives and rebuild Genesis Vote and Distribution
         env:
           LEAN_JOBS: "2"
         run: |
           node scripts/incentives.cjs build/percolator-dispatch build/svm-dispatch --dispatch
-          git diff --exit-code -- build/GenesisVote.so build/Distribution.so
+          git diff --exit-code -- build/GenesisVote.so build/Distribution.so build/dispatch-profile/governance_module.so
 
       - name: Replay all decisions and vetoes against the dispatch pair
         run: |

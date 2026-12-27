@@ -182,7 +182,7 @@ def programs(profile, dispatch):
     if profile is None:
         return load
     expected = {
-        'DecisionGov': '6c05fb060d91f00e1b43e8c3020b02bf9bbacbc8abdf75f9b54e8d372bea0d26',
+        'DecisionGov': 'da30ca8c5ac71c42b56bdca45c2a80e6b3bbb7bd4596f24271e0bd7788361d21',
         'incentives_module': 'c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490',
     }
 

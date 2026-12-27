@@ -2,7 +2,28 @@
 
 The [dispatch adapter](dispatch/Percolator/GovernanceModule.lean) now binds every published receipt to one address in its DAO. The previous adapter accepted a blank account named in the signed Squads message. It rejected writing that account twice, but by itself did not prevent the same proposal number from naming a different account. The historical entrypoint build remains a regression reference only.
 
-## What Lean proves
+## The decision interface
+
+The goal is to replace the test producer of `GovProposal` records for Incentives. MetaDAO runs the decision markets. Squads supplies the execution authority. The four actions of the adapter serve this interface independently of the other Rust programs.
+
+Read the [implementation](dispatch/Percolator/GovernanceModule.lean) alongside [the promises](dispatch/Percolator/DecisionAudit/Actions.lean). The input rules describe the actual [MetaDAO and Squads account bytes](dispatch/Percolator/DecisionAudit/Publish.lean) and the [veto conditions](dispatch/Percolator/DecisionAudit/Veto.lean). The [line count](results/governance-surface.txt) includes shared local implementation files and separates the older history model, upstream dependencies and proof files.
+
+| Action | Conditions in addition to the shared envelope | Effect on the receipt |
+| --- | --- | --- |
+| AddTarget | An unused receipt, a positive proposal number, a value up to 10,000 and a supported target kind. Squads must commit to that kind and program. | Publish the DAO, number, target, kind, receipt program, value and decision slot. |
+| SetWeight | An unused receipt and the same number and value rules. | Publish the named target's weight with zero target kind and program. |
+| SetRate | The same rules as SetWeight, with a zero target key. | Publish the new mint rate. |
+| Veto | A later passed decision of the same DAO names a passed, non-veto receipt by both key and number. | Change its status from 1 to 2, preserving every other field, including padding. |
+
+The shared rules require two signers, six distinct accounts, a live receipt owned by this program, the exact stored instruction and the applicable decision and approval states. The first excluded slot is the expiry. The following properties refer to `decisions`, the opcode table called after the program checks the addresses.
+
+- **OnlyIf and Works.** For each supported opcode a lean-svm `Attempt` succeeds exactly when the independent conditions hold. Success includes the runtime's acceptance of the changes. The [account-count proof](dispatch/Percolator/DecisionTheorems/Calls.lean) also covers attempts with too few accounts.
+- **Effect.** The [action proofs](dispatch/Percolator/DecisionTheorems/Actions.lean) decode the result with the pinned Incentives reader. Only the receipt data changes. These four rows make no CPI. Applying a decision to Incentives is a separate instruction.
+- **Existence.** [Four concrete witnesses](dispatch/Percolator/DecisionTheorems/Examples.lean) establish a successful call for every action. The examples construct inputs to the post-authentication interface. The signed tests exercise the external addresses.
+
+The [aggregate check](dispatch/Percolator/DecisionTheorems/All.lean) rejects dependencies on axioms beyond the three standard Lean axioms. The [entry promise](dispatch/Percolator/DecisionAudit/Entry.lean) separately states that a successful call of `dispatch` outside the three-account reservation path must first pass `authenticate`. It covers arbitrary opcodes.
+
+## What Lean proves about proposal history
 
 The [consumer contract](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Incentives/Proofs/TargetOnce.lean#L22-L50) is `Percolator.Incentives.GovernanceKeeps`. [The adapter theorem](dispatch/Percolator/DecisionTrace.lean) establishes it for any two ordered points in a finite trace starting with no live proposal under the program ID. The trace includes successful executions of the adapter's opcode table, fresh reservations and calls that leave the proposal view unchanged.
 
@@ -31,7 +52,7 @@ The [build](scripts/incentives.cjs) verifies the pinned source and the extracted
 
 The handler case requires `AgaveTxBounds` and a successful execution of `CheckedDispatch.dispatchRows` in Lean-SVM's transaction model. For publications, `AddressChecked` requires that the receipt key match the address derived from the DAO and number in the raw market data. A veto uses an existing live receipt and needs no new address premise.
 
-The outer `dispatch` wrapper checks the account count and authenticates addresses before entering the table. Connecting that wrapper's memory and stack to the modeled run remains separate work. The trace models a reservation by requiring empty data before, a blank header after and unchanged proposal views elsewhere. Failed and unrelated calls must preserve the proposal view. The theorem does not verify the System CPI, external programs, compiler, validator or liveness.
+The [entry proof](dispatch/Percolator/DecisionTheorems/Entry.lean) connects the outer wrapper to the state returned by authentication. Each decision row enforces the account count. Proving that the authentication scratch state is equivalent to a fresh serialized attempt, and verifying the address derivations, remain separate obligations. The trace models a reservation by requiring empty data before, a blank header after and unchanged proposal views elsewhere. Failed and unrelated calls must preserve the proposal view. The theorem does not verify the System CPI, external programs, compiler, validator or liveness.
 
 Use a fresh program ID or separately establish that its existing records satisfy the initial invariant. No migration of old receipts is provided.
 

@@ -6,11 +6,9 @@ def main (args : List String) : IO Unit := do
   initSearchPath (← findSysroot)
   let (source,entry,path) ← match args with
     | [] => pure (`Percolator.GovernanceModule, `Percolator.GovernanceModule.entrypoint, "build/DecisionGov.so")
-    | ["dispatch"] => pure (`Percolator.GovernanceModule, `Percolator.GovernanceModule.dispatch,
-        "build/dispatch-profile/governance_module.so")
     | ["genesis-vote"] => pure (`DecisionGov.GenesisVoteDispatch, `DecisionGov.GenesisVote.combined, "build/GenesisVote.so")
     | ["distribution"] => pure (`DecisionGov.Distribution.Program, `DecisionGov.Distribution.dispatch, "build/Distribution.so")
-    | _ => throw (IO.userError "expected dispatch, genesis-vote, distribution or no arguments")
+    | _ => throw (IO.userError "expected genesis-vote, distribution or no arguments")
   let env ← importModules #[{module := source}] {}
   match compileEntrypoint env entry with
   | .error reason => throw (IO.userError reason)

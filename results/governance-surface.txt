@@ -1,0 +1,35 @@
+Governance | complete local Lean files including comments and blank lines
+Excludes upstream Lean, LeanSVM, Percolator layout and generated consumer contract.
+
+   25  DecisionGov/AccountKeys.lean
+   51  DecisionGov/Identities.lean
+   57  DecisionGov/Policy.lean
+  250  dispatch/Percolator/GovernanceModule.lean
+  383  Implementation including shared imports
+
+   55  dispatch/Percolator/DecisionAudit/Actions.lean
+   16  dispatch/Percolator/DecisionAudit/Entry.lean
+   84  dispatch/Percolator/DecisionAudit/Publish.lean
+   20  dispatch/Percolator/DecisionAudit/Veto.lean
+  175  Promises
+
+  558  Implementation and decision promises
+
+   59  dispatch/Percolator/DecisionBridge.lean
+  112  dispatch/Percolator/DecisionEffects.lean
+  114  dispatch/Percolator/DecisionHandlers.lean
+  175  dispatch/Percolator/DecisionHistory.lean
+   34  dispatch/Percolator/DecisionProofs.lean
+   89  dispatch/Percolator/DecisionReads.lean
+   76  dispatch/Percolator/DecisionTrace.lean
+   63  dispatch/Percolator/DecisionWrites.lean
+  722  Existing history model, handler lemmas and proofs, counted separately
+
+   58  dispatch/Percolator/DecisionTheorems/Actions.lean
+   21  dispatch/Percolator/DecisionTheorems/All.lean
+  112  dispatch/Percolator/DecisionTheorems/Calls.lean
+   34  dispatch/Percolator/DecisionTheorems/Entry.lean
+  127  dispatch/Percolator/DecisionTheorems/Examples.lean
+  167  dispatch/Percolator/DecisionTheorems/Publish.lean
+   39  dispatch/Percolator/DecisionTheorems/Veto.lean
+  558  Decision proofs, witnesses and axiom gate, counted separately

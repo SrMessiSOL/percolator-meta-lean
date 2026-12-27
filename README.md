@@ -26,6 +26,8 @@ The [original replay](results/compare-programs.txt) covers 343 signed transactio
 
 The [typed governance module](dispatch/Percolator/GovernanceModule.lean) uses Lean-SVM's `Handler` DSL with the `dispatch` ABI in Percolator Lean at `26b0e06`. The [governance test](INTEGRATION.md) builds the decision producer and original Incentives consumer in a separate directory. The older four-program profile remains available for regression tests.
 
+For the active interface, read the [four decision contracts and their assumptions](GOVERNANCE.md) alongside the [local audit surface](results/governance-surface.txt). The dispatch build runs the strict lean-svm `--certify` driver for the [governance binary](build/dispatch-profile/governance_module.so) and upstream Incentives. The [certification report](results/governance-certification.txt) separates compiler refinement from read bounds.
+
 ### Trading after Genesis
 
 Two depositors used their recovered collateral to trade five contracts each in [three signed LiteSVM tests](INSURANCE.md). Both posted 100 units of mock quote at an entry price of 100. At a closing price of 110 the long withdrew 150 and the short withdrew 50. At 90 the payouts reversed. At 100 each withdrew 100. Each close left zero open interest. The [test log](results/insured-genesis.txt) also shows the rejected withdrawal below initial margin and the subsequent DAO decisions.
