@@ -21,7 +21,7 @@ The shared rules require two signers, six distinct accounts, a live receipt owne
 - **Effect.** The [action proofs](dispatch/Percolator/DecisionTheorems/Actions.lean) decode the result with the pinned Incentives reader. Only the receipt data changes. These four rows make no CPI. Applying a decision to Incentives is a separate instruction.
 - **Existence.** [Four concrete witnesses](dispatch/Percolator/DecisionTheorems/Examples.lean) establish a successful call for every action. The examples construct inputs to the post-authentication interface. The signed tests exercise the external addresses.
 
-The [aggregate check](dispatch/Percolator/DecisionTheorems/All.lean) rejects dependencies on axioms beyond the three standard Lean axioms. The [entry promise](dispatch/Percolator/DecisionAudit/Entry.lean) separately states that a successful call of `dispatch` outside the three-account reservation path must first pass `authenticate`. It covers arbitrary opcodes.
+The [aggregate check](dispatch/Percolator/DecisionTheorems/All.lean) rejects dependencies on axioms beyond the three standard Lean axioms. The [entry promise](dispatch/Percolator/DecisionAudit/Entry.lean) covers every opcode of `dispatch`. A successful three-account call must carry exactly 41 bytes and opcode 4. Every other success must first pass `authenticate` and then run the decision table on that state. None of the four decision opcodes can succeed through the reservation path.
 
 ## What Lean proves about proposal history
 
