@@ -4,20 +4,34 @@ The [dispatch adapter](dispatch/Percolator/GovernanceModule.lean) now binds ever
 
 ## What Lean proves
 
-The [consumer contract](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Incentives/Proofs/TargetOnce.lean#L22-L50) is `Percolator.Incentives.GovernanceKeeps`. [The adapter theorem](dispatch/Percolator/DecisionTrace.lean) establishes it for any two ordered points in a finite trace of decoded handler updates, starting with no live proposal under the program ID. Both properties hold across arbitrary numbers of intervening decisions.
+The [consumer contract](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Incentives/Proofs/TargetOnce.lean#L22-L50) is `Percolator.Incentives.GovernanceKeeps`. [The adapter theorem](dispatch/Percolator/DecisionTrace.lean) establishes it for any two ordered points in a finite trace starting with no live proposal under the program ID. The trace includes successful executions of the adapter's opcode table, fresh reservations and calls that leave the proposal view unchanged.
 
 | Consumer rule | Result |
 |---|---|
 | OneProposalPerNumber | Within one DAO, two records with the same proposal number must be the same account. The payload remains unchanged. Different DAOs may reuse numbers. |
 | WhatPassedStays | A published receipt stays at its original address. A later veto may change its status from 1 to 2. A vetoed receipt stays vetoed and retains every other field. |
 
-The [history induction](dispatch/Percolator/DecisionHistory.lean) quantifies over any fixed address function. It neither assumes unique external proposal numbers nor requires an injective address function. The [handler proofs](dispatch/Percolator/DecisionWrites.lean) match the actual DSL write lists to the typed consumer record. The [account proofs](dispatch/Percolator/DecisionEffects.lean) apply the pinned reader to the resulting bytes and derive a history step. The [bridge](dispatch/Percolator/DecisionBridge.lean) uses the consumer's own live-record predicate and decoder.
+## From an instruction to a history step
+
+The [execution proof](dispatch/Percolator/DecisionHandlers.lean) follows the [upstream governance proof](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Governance/Proofs/Propose.lean). It starts from `RanCalling` on the production `rows` table. All four opcodes use one shared execution lemma. Weight and rate share a handler.
+
+| Lean-SVM operation | What the proof derives |
+|---|---|
+| `RanCalling.row`, `DslEvent.verifiedBody_eq` | Which handler ran and how its unrolled body relates to the DSL declaration. |
+| `dsl_safe`, `dsl_bounded`, `Handler.ran_no_call` | The accounts seen, satisfied specs, successful query and computation, committed writes and absence of CPI within the handler. |
+| [`dsl_unpack`](dispatch/Percolator/DecisionReads.lean) | The DAO, number and prior receipt fields used by the decision come from the accounts observed before the update. |
+| `Saw.account`, `Wrote.written`, `Wrote.others` | The receipt is live, program-owned and 144 bytes long. Other accounts retain their contents. |
+| [Typed record and subword lemmas](dispatch/Percolator/DecisionWrites.lean) | Publication decodes as a complete proposal. Veto changes only the status byte, including when the padding byte is nonzero. |
+
+The [account proof](dispatch/Percolator/DecisionEffects.lean) turns these facts into a history step. The [history induction](dispatch/Percolator/DecisionHistory.lean) works with any fixed address function, even if external proposal numbers repeat or two inputs map to the same address. The [bridge](dispatch/Percolator/DecisionBridge.lean) uses the consumer's own live-record predicate and decoder.
 
 The [build](scripts/incentives.cjs) verifies the pinned source and the extracted contract with SHA-256. It imports the definition block verbatim with its record dependencies, separately from the original governance implementation that shares the replacement's module name. The final theorem rejects dependencies outside the standard Lean axioms `propext`, `Classical.choice` and `Quot.sound`. Run the [dispatch commands](RUNTIME.md#dispatch-compatibility) to reproduce it.
 
 ## Runtime boundary
 
-The trace assumes correct account selection, decoded fields, the result of the address check, and a committed receipt write that retains its owner, length and positive balance. Unrelated records must be unchanged. Reservation starts from an empty System account and leaves a blank header. Failed transactions and unrelated calls must leave the proposal view unchanged. These are premises of the proof. The raw PDA checks, transaction decoding, System CPI, compiler, validator and external governance programs are outside the theorem. The proof does not guarantee that every valid proposal can be executed.
+The handler case requires `AgaveTxBounds` and a successful execution of `CheckedDispatch.dispatchRows` in Lean-SVM's transaction model. For publications, `AddressChecked` requires that the receipt key match the address derived from the DAO and number in the raw market data. A veto uses an existing live receipt and needs no new address premise.
+
+The outer `dispatch` wrapper checks the account count and authenticates addresses before entering the table. Connecting that wrapper's memory and stack to the modeled run remains separate work. The trace models a reservation by requiring empty data before, a blank header after and unchanged proposal views elsewhere. Failed and unrelated calls must preserve the proposal view. The theorem does not verify the System CPI, external programs, compiler, validator or liveness.
 
 Use a fresh program ID or separately establish that its existing records satisfy the initial invariant. No migration of old receipts is provided.
 

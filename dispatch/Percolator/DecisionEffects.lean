@@ -3,10 +3,8 @@ import Percolator.DecisionWrites
 import Percolator.Incentives.Proofs.Records
 
 /-!
-From a successful decoded DSL update to the two consumer rules.
-The interface to the runtime is explicit: account selection, the canonical
-address check, decoded input fields and the frame of the committed write.
-This is not a theorem about the compiler, the external CPI or the validator.
+From a decoded receipt update to the two consumer rules. DecisionHandlers
+derives the read, compute and write facts below from successful DSL executions.
 -/
 set_option autoImplicit false
 set_option maxHeartbeats 4000000
@@ -89,7 +87,7 @@ theorem parameterStep (d : DecisionData) (slot : UInt64)
 
 structure VetoInput (gov k : Pubkey) (c : Chain) (v : VetoData) : Prop where
   live : IsGovProposal c gov k
-  header : v.decision.previous = packed (govProposalAt c k)
+  header : v.decision.previous = byteArrayReadU64 (c.acctOrEmpty k).data 0
   number : v.prior = (govProposalAt c k).proposalId
   passed : v.passed = (govProposalAt c k).passed
   kind : v.kind = (govProposalAt c k).actionKind
@@ -103,9 +101,8 @@ theorem vetoStep (address : Address) (v : VetoData) (slot : UInt64)
   rw [input.number, input.passed, input.kind] at gate
   have before := project_some.mpr (And.intro input.live (Eq.refl (govProposalAt c k)))
   have tag : (govProposalAt c k).magic = 0x50525647 := input.live.2.2.2
-  have after := commit f { (govProposalAt c k) with passed := 2 } tag (by
-    rw [vetoWords _ _ _ input.header, GovProposal.readBytes_set _ _ (Nat.le_of_eq f.size.symm)]
-    rfl)
+  have after := commit f { (govProposalAt c k) with passed := 2 } tag
+    (vetoReadBack v _ slot input.header f.size)
   rw [after]
   exact Step.veto _ _ _ _ _ _ _ _ _ before gate
 

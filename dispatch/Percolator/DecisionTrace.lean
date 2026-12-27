@@ -1,11 +1,10 @@
-import Percolator.DecisionEffects
+import Percolator.DecisionHandlers
 
-/-! Finite traces of the decoded dispatch adapter at the account boundary. -/
+/-! Finite traces of successful opcode-table executions and stuttering steps. -/
 set_option autoImplicit false
 namespace DecisionGov.History
 open LeanSVM LeanSVM.Verify Percolator.Incentives
-open Percolator.GovernanceModule (DecisionData VetoData NewTarget
-  addTargetHandler parameterHandler revokeHandler)
+open Percolator.GovernanceModule (rows)
 
 inductive Update (address : Address) (gov : Pubkey) : Chain → Chain → Prop where
   | other {a b : Chain} (frame : project gov b = project gov a) : Update address gov a b
@@ -13,20 +12,10 @@ inductive Update (address : Address) (gov : Pubkey) : Chain → Chain → Prop w
       (fresh : (a.acctOrEmpty k).data.size = 0)
       (blank : byteArrayReadU32 (b.acctOrEmpty k).data 0 = 0)
       (frame : ∀ x, x ≠ k → project gov b x = project gov a x) : Update address gov a b
-  | target {a b : Chain} {k : Pubkey} (t : NewTarget) (slot : UInt64)
-      (input : PublishInput address a k t.decision)
-      (ok : ((addTargetHandler slot).compute t slot).eval = .ok ())
-      (effect : WriteAt gov k a b ((addTargetHandler slot).fields 0 t slot ())) :
-      Update address gov a b
-  | parameter {a b : Chain} {k : Pubkey} (d : DecisionData) (slot : UInt64)
-      (input : PublishInput address a k d)
-      (ok : ((parameterHandler slot).compute d slot).eval = .ok ())
-      (effect : WriteAt gov k a b ((parameterHandler slot).fields 0 d slot ())) :
-      Update address gov a b
-  | veto {a b : Chain} {k : Pubkey} (v : VetoData) (slot : UInt64)
-      (input : VetoInput gov k a v)
-      (ok : ((revokeHandler slot).compute v slot).eval = .ok ())
-      (effect : WriteAt gov k a b ((revokeHandler slot).fields 0 v slot ())) :
+  | handler {a b : Chain} {ms : List TxAccMeta} {sg : List Pubkey} {ix : ByteArray}
+      {calls : List CpiCall} (bounds : AgaveTxBounds a ms sg ix)
+      (key : AddressChecked address gov a ms sg ix)
+      (ran : RanCalling (CheckedDispatch.dispatchRows rows Err.invalidInstructionData) a ms sg ix gov b calls) :
       Update address gov a b
 
 inductive Run (address : Address) (gov : Pubkey) : Chain → Chain → Prop where
@@ -53,9 +42,7 @@ theorem updateStep (h : Update address gov a b) : Step address (project gov a) (
       · exact frame x e
     rw [eq]
     exact .unchanged _
-  | target t slot input ok effect => exact targetStep t slot input ok effect
-  | parameter d slot input ok effect => exact parameterStep d slot input ok effect
-  | veto v slot input ok effect => exact vetoStep address v slot input ok effect
+  | handler bounds key ran => exact (handlerStep bounds key ran).1
 
 theorem runLeads (h : Run address gov a b) : Leads address (project gov a) (project gov b) := by
   induction h with
@@ -80,9 +67,10 @@ end DecisionGov.History
 open Lean in
 run_cmd do
   let names := [``DecisionGov.History.oneProposalPerNumber, ``DecisionGov.History.whatPassedStays,
-    ``DecisionGov.History.vetoIsFinal, ``DecisionGov.History.adapterGovernanceKeeps]
+    ``DecisionGov.History.vetoIsFinal, ``DecisionGov.History.handlerStep,
+    ``DecisionGov.History.adapterGovernanceKeeps]
   for name in names do
     for ax in (← Lean.collectAxioms name) do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "Unexpected axiom {ax} in {name}"
-  logInfo "Checked both governance rules and the decoded handler trace with standard axioms only."
+  logInfo "Checked both governance rules and the opcode-table trace with standard axioms only."
