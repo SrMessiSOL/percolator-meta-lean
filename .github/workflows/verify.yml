@@ -101,7 +101,7 @@ jobs:
           mkdir -p "$tools"
           tar -xjf tools.tar.bz2 -C "$tools"
           test -x "$tools/rust/bin/rustc"
-      - name: Build the pinned v16 engine and Rust subledger
+      - name: Build the pinned v16 engine, subledger, TWAP and market controller
         run: |
           git init -q build/v16
           git -C build/v16 fetch --quiet --no-tags --depth=1 https://github.com/aeyakovenko/percolator-prog.git da64be639168b496833dd4c701607a94fcb06b6c
@@ -114,10 +114,15 @@ jobs:
           cargo build-sbf --manifest-path build/v16/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
           cargo metadata --manifest-path build/rust-meta/Cargo.toml --format-version 1 > /dev/null
           cargo build-sbf --manifest-path build/rust-meta/subledger/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
+          cargo build-sbf --manifest-path build/rust-meta/twap-program/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
+          cargo build-sbf --manifest-path build/rust-meta/market-controller/Cargo.toml --tools-version v1.52 --sbf-out-dir "$PWD/build/rust-elf" -- --locked
       - name: Compare signed insurance transactions in LiteSVM
         run: |
           python -m pip install --only-binary=solders solders==0.29.0
           python -Bs scripts/insurance_v16.py build/rust-elf --setup --fresh --continuous
+          python -Bs scripts/insurance_loss.py build/rust-elf
+          python -Bs scripts/fixtures.py --download
+          python -Bs scripts/insurance_custody.py build/rust-elf
 
   dispatch:
     runs-on: ubuntu-24.04
@@ -168,3 +173,4 @@ jobs:
           python -Bs scripts/fixtures.py --download
           python -Bs scripts/decision_dsl.py build/dispatch-profile/governance_module.so
           python -Bs scripts/governance.py --dispatch build/dispatch-profile
+          python -Bs scripts/governance_scope.py build/dispatch-profile

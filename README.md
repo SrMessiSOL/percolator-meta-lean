@@ -1,26 +1,26 @@
 # Percolator Meta Lean
 
-**v0.10.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
+**v0.11.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
 
 - **New DAO.** [Genesis](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens MetaDAO decision markets in LiteSVM.
 - **Existing DAO.** A MetaDAO decision can add an incentive target, change a target’s weight or change the mint rate. A later decision can veto a pending change. [Integration tests](INTEGRATION.md) cover all three actions and their veto paths in isolated LiteSVM banks.
 
 Insured Genesis uses Percolator's full Core program. A ballot records nominal deposits into the [insurance pool](INSURANCE.md). A withdrawal pays the value of the receipt, which can fall to zero. All tokens and signers are disposable. No programs were deployed and no transaction was sent to a public network.
 
-The [function inventory](PORTING.md) covers all 431 Rust functions outside tests. Of these, 109 have been run against Lean on finite test inputs. The [6,925 matching rows](results/differential.txt) include instruction builders, account formats, insurance pricing and domain accounting. The other 168 models and 154 partial implementations still need full comparisons.
+The [function inventory](PORTING.md) covers all 431 Rust functions outside tests. Of these, **180 (41.8%)** have been compared with Lean on finite inputs. The [8,367 matching rows](results/differential.txt) include instruction builders, account formats, insurance pricing, domain accounting and TWAP burn planning. The remaining 120 models and 131 partial implementations still need comparisons. These numbers measure test coverage by function. They cannot measure how much of the deployed protocol would work.
 
 ### Original program instructions
 
-Four Lean binaries cover 13 instruction tags from three Rust programs. [The original replay](results/compare-programs.txt) covers 343 signed transaction outcomes. [The insurance replay](RUNTIME.md#insurance-pool) compares the five additional subledger instructions with the Rust implementation on the same v16 engine. The two subledger binaries are separate test profiles loaded at the same address in independent banks.
+Four Lean binaries exercise 16 instruction tags from three Rust programs. [The original replay](results/compare-programs.txt) covers 343 signed transaction outcomes. The [insurance and custody replays](RUNTIME.md#insurance-pool) compare another 148 records using the same Rust v16 engine. The two subledger binaries are separate test profiles loaded at the same address in independent banks.
 
 | Program | Signed execution | Boundary |
 |---|---|---|
 | [Subledger](DecisionGov/SubledgerProgram.lean) | Vote lock and unlock, principal present or cleared | Legacy 96-byte positions cannot retain a lock. |
-| [Insurance pool](DecisionGov/InsuranceProgram.lean) | Create the pool, take custody, deposit and redeem part or all of a position | One live asset, principal policy, no loss or surplus. This is separate from the Lean Core trading experiment. |
-| [TWAP](DecisionGov/TwapProgram.lean) | Set auction share, principal floor, bid reserve or bid fee through Squads | The first two decision-market tests use a separate bank for each outcome. |
+| [Insurance pool](DecisionGov/InsuranceProgram.lean) | Create the pool, take custody, deposit, redeem, recapitalize and hand off to TWAP | One live asset and both policies. [Losses and yield](results/insurance-loss.txt) are synthetic changes between signed transactions. |
+| [TWAP](DecisionGov/TwapProgram.lean) | Set auction share, principal floor, bid reserve or bid fee through Squads. Accept and return custody. | [Live owner exits and re-handoffs](results/insurance-custody.txt) use Rust TWAP initialization. Terminal recovery and on-chain buybacks remain outside this profile. |
 | [Market Controller](DecisionGov/MarketProgram.lean) | Initialize a one-asset market through a signed CPI to the original Rust v16 program | The [local replay](RUNTIME.md#v16-market-initialization) compares all 2,987 account bytes after substituting the six authority keys. CI uses the recording callee and checks the encoding. |
 
-The [governance test](INTEGRATION.md) also supports the `dispatch` ABI in Percolator Lean at `26b0e06`. It builds the decision producer and the original Incentives consumer in a separate directory. The original four-program profile remains available for regression tests.
+The [typed governance module](dispatch/Percolator/GovernanceModule.lean) uses Lean-SVM's `Handler` DSL with the `dispatch` ABI in Percolator Lean at `26b0e06`. The [governance test](INTEGRATION.md) builds the decision producer and original Incentives consumer in a separate directory. The older four-program profile remains available for regression tests.
 
 ### Trading after Genesis
 
@@ -46,7 +46,7 @@ Read [the election rules](GENESIS.md), [program instructions and test assumption
 
 ## Existing DAO adapter
 
-The [local governance entrypoint](Percolator/GovernanceModule.lean) calls the [adapter](DecisionGov/Adapter.lean). It publishes a 144-byte `GVRP` proposal account for the pinned Incentives program. The adapter neither transfers nor mints tokens. A separate Incentives instruction applies each change or cancels it before activation.
+The [typed producer](dispatch/Percolator/GovernanceModule.lean) and [original adapter](DecisionGov/Adapter.lean) publish a 144-byte `GVRP` proposal account. A separate Incentives instruction applies each change or cancels it before activation. We keep MetaDAO specific to this producer. Incentives binds one governance program and one realm at initialization. A [signed decision](results/governance-scope.txt) was rejected by an instance configured for another program and by one configured for another DAO. The original TWAP custody policy has its own [Squads requirements](INTEGRATION.md#governance-boundaries).
 
 | Decision | Adapter opcode | Incentives apply | Incentives veto |
 |---|---:|---:|---:|

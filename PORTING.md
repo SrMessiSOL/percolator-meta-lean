@@ -5,7 +5,7 @@ The 431 functions outside tests include private helpers, methods, nested functio
 
 Each crate links to a row for every function with its original source and a Lean counterpart where available. Rows measure different kinds of evidence. Adding them together would overstate functional parity.
 
-- **Compared** means the [differential runner](scripts/differential.py) executes the pinned Rust function and checks the Lean result on finite inputs. The [output](results/differential.txt) counts rows, not proofs. The harness supplies type aliases, constants, a minimal error type and stand-ins for keys, account metadata and instructions. The 40 v16 functions include helpers exercised through the builders. Checks compare success or rejection and returned values without distinguishing error codes. This does not establish equivalence for all inputs.
+- **Compared** means the [differential runner](scripts/differential.py) executes the pinned Rust function and checks the Lean result on finite inputs. The [output](results/differential.txt) counts rows, not proofs. The harness supplies type aliases, constants, a minimal error type and stand-ins for keys, account metadata and instructions. The 40 v16 functions include helpers exercised through the builders. Checks compare success or rejection and returned values. The accounting reader cases additionally match read error categories. This does not establish equivalence for all inputs.
 - **Model** maps to a Lean calculation, codec, state transition or instruction plan. Runtime facts such as address derivation may come from the caller. These mappings still need cross-checks against Rust.
 - **Part** covers a subset of the function. See the crate notes for missing account checks, side effects or runtime integration.
 - **Alternate** uses a different account format or lifecycle for a related operation.
@@ -16,22 +16,24 @@ Each crate links to a row for every function with its original source and a Lean
 | [distribution](port/distribution.md) | 22 | 1 | 9 | 12 | 0 | 0 |
 | [genesis-vote](port/genesis-vote.md) | 27 | 1 | 15 | 11 | 0 | 0 |
 | [market-controller](port/market-controller.md) | 39 | 1 | 10 | 28 | 0 | 0 |
-| [percolator-accounting](port/percolator-accounting.md) | 35 | 2 | 14 | 19 | 0 | 0 |
+| [percolator-accounting](port/percolator-accounting.md) | 35 | 35 | 0 | 0 | 0 | 0 |
 | [residual-distributor](port/residual-distributor.md) | 56 | 3 | 36 | 17 | 0 | 0 |
 | [setup](port/setup.md) | 4 | 1 | 3 | 0 | 0 | 0 |
 | [sim](port/sim.md) | 0 | 0 | 0 | 0 | 0 | 0 |
 | [subledger](port/subledger.md) | 68 | 43 | 0 | 25 | 0 | 0 |
-| [twap](port/twap.md) | 118 | 46 | 65 | 7 | 0 | 0 |
+| [twap](port/twap.md) | 118 | 84 | 31 | 3 | 0 | 0 |
 | [twap-program](port/twap-program.md) | 62 | 11 | 16 | 35 | 0 | 0 |
-| **Total** | **431** | 109 | 168 | 154 | 0 | 0 |
+| **Total** | **431** | 180 | 120 | 131 | 0 | 0 |
 
 Rows with sBPF and test links have a compiled handler exercised in a signed local LiteSVM bank. Market initialization uses a recording callee and a [separate Rust v16 comparison](RUNTIME.md#v16-market-initialization). The setter and lock tests use initialized fixture accounts. These tests do not establish equivalence with the Rust programs.
 
 ## Integration boundary
 
-The [governance entrypoint](Percolator/GovernanceModule.lean) targets the separate [Percolator Lean consumer](INTEGRATION.md). It produces or vetoes GVRP receipts for Incentives. That test does not count as a port of the Rust genesis ballot, custody or TWAP programs.
+The [typed governance entrypoint](dispatch/Percolator/GovernanceModule.lean) targets the separate [Percolator Lean consumer](INTEGRATION.md). It produces or vetoes GVRP receipts for Incentives. That test does not count as a port of the Rust genesis ballot, custody or TWAP programs.
 
 ## Reproduce
+
+Run after `node scripts/test.mjs`. The reader tests require 64-bit Rust and Cargo. Cargo fetches the pinned Percolator engine and locked dependencies on the first run.
 
 With the [pinned tools and checkouts](.github/workflows/verify.yml) and the Lean modules built, run
 

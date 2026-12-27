@@ -4,6 +4,7 @@ import DecisionGov.MetaWire
 import DecisionGov.Setup
 import DecisionGov.Rewards
 import DecisionGov.Twap
+import DecisionGov.BidBook
 import DecisionGov.PoolMath
 import DecisionGov.SubledgerWire
 import DecisionGov.Auction
@@ -137,9 +138,98 @@ def run : IO Unit := do
 
 end InsuranceCases
 
+namespace SurplusCases
+open Twap
+
+private def display {α : Type} (f : α → String) (x : Option α) := (x.map f).getD "-"
+
+private def pool := display fun (p : Market0Insurance) =>
+  let s := p.snapshot
+  s!"{s.recoveredValue},{s.outstandingPrincipal},{p.retainedSurplusFloor},{p.bps},{p.surplus},{opt p.expectedFloor},{opt p.withdrawableSurplus}"
+
+private def window := display fun (s : Schedule) =>
+  s!"{s.startSlot},{s.endSlot},{s.totalBudget},{s.width},{s.count},{s.bps}"
+
+private def bid (b : Bid) := s!"{b.bidder},{b.coin},{b.usdc},{b.filled},{b.burned}"
+private def book (xs : List Bid) := String.intercalate "/" (xs.map bid)
+
+private def fills (plan : Plan) :=
+  let trades := String.intercalate "/" (plan.fills.map fun f => s!"{f.bidder},{f.usdc},{f.coin}")
+  s!"{plan.pull},{plan.burned}:{trades}"
+
+private def exercise (initial : State) (insurance : Market0Insurance) (orders : List Bid) : IO Unit := do
+  let mut s := initial
+  let mut p := insurance
+  let mut bids := orders
+  for slot in [0,10,11,12,12,14,16,100,maxSlot] do
+    let released := s.schedule.budgetReleasedBy slot
+    let target := s.schedule.nextIntervalTargetAfter s.pulled
+    let next := s.nextReleasableBudgetBy slot
+    let budget := s.executableBudget p bids slot
+    let plan := display (fun x : Plan => s!"{fills x}:{book x.bids}") (s.planExecution p bids slot)
+    let result := s.execute p bids slot
+    if let some x := result then
+      s := x.next
+      p := x.insurance
+      bids := x.plan.bids
+    let status := display (fun x : Execution => fills x.plan) result
+    IO.println s!"{opt released} {opt target} {opt next} {opt budget} {plan} {status} {s.pulled},{s.burned} {pool (some p)} {book bids}"
+
+private def insuranceTests : IO Unit := do
+  for (balance,principal) in [(0,0),(0,10),(1,10),(10,10),(19,10),(1001,0),(maxAmount,1)] do
+    let value : Market0Surplus := ⟨balance,principal⟩
+    let some base := Market0Insurance.new balance principal | throw (IO.userError "base")
+    for bps in [0,1,5000,8000,10000,10001,65535] do
+      let changed := base.setSurplusBuyBurnBps bps
+      let current := Market0Insurance.new balance principal bps
+      IO.println (String.intercalate " " [toString value.surplus, opt value.buyBurnBudget,
+        opt (value.buyBurnBudgetAtBps bps), opt value.retainedSurplus, opt (value.retainedSurplusAtBps bps),
+        pool (some base), pool current, pool changed, toString (Market0Insurance.new 0 0 bps).isSome])
+      let some p := current | continue
+      for amount in [0,1,2,7,10,11,31,1000,maxAmount] do
+        let loss := p.recordLoss amount
+        let recovery := loss.bind (·.recordProfit 11)
+        let profit := p.recordProfit amount
+        let pulled := profit.bind (·.pullSurplus 1)
+        IO.println s!"{pool loss} {pool recovery} {pool profit} {pool pulled}"
+  for bps in [0,8000,10000] do
+    let some base := Market0Insurance.new 100 80 bps | throw (IO.userError "schedule setup")
+    let some p := (base.recordLoss 91).bind (·.recordProfit 198) | throw (IO.userError "recovery")
+    for (start,width,count) in [(0,1,0),(1,1,1),(10,0,10),(10,10,20),(0,600,150),
+                                  (0,1,151),(maxSlot,1,1),(1,maxSlot,2)] do
+      IO.println (String.intercalate " " [
+        window (Schedule.new start count p), window (Schedule.new start count p bps),
+        window (Schedule.market0Default start p), window (Schedule.market0Default start p bps),
+        window (Schedule.newInterval start width count p), window (Schedule.newInterval start width count p bps),
+        toString (Schedule.newInterval 0 1 count p bps).isSome])
+
+def run : IO Unit := do
+  insuranceTests
+  let orders : List Bid := [⟨0,1,1,0,0⟩,⟨1,15,5,0,0⟩,⟨2,21,7,0,0⟩,⟨3,4,40,0,0⟩,
+    ⟨4,12,7,2,1⟩,⟨5,17,19,7,17⟩,⟨6,1,1,2,0⟩,⟨7,11,13,1,12⟩,⟨8,0,1,0,0⟩,
+    ⟨9,1,0,0,0⟩,⟨10,maxAmount,3,0,0⟩]
+  for b in orders do
+    let created := display bid (Bid.new b.bidder b.coin b.usdc)
+    for amount in [0,1,2,3,5,7,40,maxAmount] do
+      IO.println s!"{created} {created} {opt b.remainingUsdc} {opt b.remainingCoin} {opt (b.coinForFill amount)} {b.rankable} {BidBook.validateFreshBid b}"
+  let some first := orders[1]? | throw (IO.userError "bid setup")
+  for bids in [orders, [], List.replicate 64 first, List.replicate 65 first,
+                 [⟨1,maxAmount,1,0,0⟩,first]] do
+    IO.println (display (fun xs : List Nat => String.intercalate "," (xs.map toString)) (Bid.topBidIndices bids))
+    for gain in [0,3,101] do
+      let some base := Market0Insurance.new 113 100 | throw (IO.userError "hand-off")
+      let some p := (if gain == 0 then some base else base.recordProfit gain) | throw (IO.userError "profit")
+      let some schedule := Schedule.newInterval 10 2 3 p | throw (IO.userError "intervals")
+      exercise (State.new schedule) p bids
+      let some impaired := p.recordLoss 113 | throw (IO.userError "loss")
+      exercise (State.new schedule) impaired bids
+
+end SurplusCases
+
 open Subledger PoolMath in
 def main : IO Unit := do
   InsuranceCases.run
+  SurplusCases.run
   let mut book : ByteArray := ⟨Array.replicate 5996 90⟩
   for i in [:32] do
     let off := BookWire.slotOff i

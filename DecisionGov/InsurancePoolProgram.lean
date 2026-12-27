@@ -1,9 +1,9 @@
 import DecisionGov.SubledgerProgram
+import DecisionGov.InsuranceShares
 import LeanSVM.CPI
 
-/-! Asset-0 insurance instructions for the pinned Rust v16 layout.
-    This profile checks the at-par, balanced, unencumbered case before
-    specializing the share and domain calculations. -/
+/-! Asset-0 insurance for live v16 markets with unreserved domain budgets.
+    The live budgets can diverge from each other and from nominal principal. -/
 set_option autoImplicit false
 namespace DecisionGov.InsurancePoolProgram
 open LeanSVM LeanSVM.AccountView
@@ -108,7 +108,7 @@ open Adapter (check same seed)
   same (dataPtr pos+8) (keyPtr pool)
   same (dataPtr pos+40) (keyPtr owner)
   check ((← readDataU8 pos 88) == 0 && (← readDataU8 pos 97) <= 1)
-  check ((← readDataU32 pos 98) == 0 && (← readDataU8 pos 102) == 0 && (← readDataU8 pos 103) == 0)
+  check ((← readDataU8 pos 98) == 0)
 
 @[noinline] def vaultPda (market auth engine : AccountView) : SolanaM Unit := do
   let w ← stackAlloc 120
@@ -117,19 +117,17 @@ open Adapter (check same seed)
   seed w 16 (keyPtr market) 32
   Adapter.requirePda w 2 (keyPtr engine) (keyPtr auth)
 
-/-- At par the virtual offset cancels exactly. The low word wraps modulo
-    2^64. The carry comes from multiplying two 32-bit limbs by 1,000,000. -/
-@[inline] def shareHi (x : UInt64) : UInt64 :=
-  let carry : UInt64 := ((x &&& 0xffffffff) * (1000000 : UInt64)) >>> 32
-  let high : UInt64 := (x >>> 32) * (1000000 : UInt64)
-  (high + carry) >>> 32
-
-@[noinline] def checkShares (p : Ptr) (x : UInt64) : SolanaM Unit := do
-  check ((← loadU64 p 0) == x * 1000000 && (← loadU64 p 8) == shareHi x)
-
-@[noinline] def recordShares (p : Ptr) (x : UInt64) : SolanaM Unit := do
-  storeU64 p 0 (x * 1000000)
-  storeU64 p 8 (shareHi x)
+/-- Each budget and spent counter is u128. Only the difference must fit
+    the TVL limit. The high limbs must cancel including the low borrow. -/
+@[noinline] def remaining (p : Ptr) : SolanaM UInt64 := do
+  let budget ← loadU64 p 0
+  let spent ← loadU64 p 32
+  let hi ← loadU64 p 8
+  let used ← loadU64 p 40
+  check (hi >= used && hi - used == (if budget < spent then 1 else 0))
+  let amount := budget - spent
+  check (amount <= 10000000000000000)
+  return amount
 
 @[noinline] def word128 (p : Ptr) (x : UInt64) : SolanaM Unit := do
   check ((← loadU64 p 0) == x && (← loadU64 p 8) == 0)
@@ -144,9 +142,9 @@ open Adapter (check same seed)
   word128 (p+96) 0
   word128 (p+112) 0
 
-/-- One live asset, no open positions or pending losses. An unsupported
-    state fails before spending. The same checks also run after every CPI chain. -/
-@[noinline] def healthy (market pool : AccountView) (total : UInt64) : SolanaM Unit := do
+/-- Single live asset. Check both aggregate counters against the two
+    remaining budgets, never against outstanding nominal claims. -/
+@[noinline] def liveBalance (market pool : AccountView) : SolanaM UInt64 := do
   check ((← dataLen market) == 2987)
   let m := dataPtr market
   check ((← loadU64 m 0) == 0x5045524356313600)
@@ -157,20 +155,44 @@ open Adapter (check same seed)
   check ((← loadU8 m 1058) == 0)
   same (m+1214) (keyPtr pool)
   same (m+1246) (keyPtr pool)
+  let total := (← remaining (m+2201)) + (← remaining (m+2217))
+  check (total <= 10000000000000000)
+  check ((← loadU64 m 749) >= total && (← loadU64 m 757) == 0)
   word128 (m+765) total
   word128 (m+909) 0
   word128 (m+925) total
-  word128 (m+2201) (total / 2)
-  word128 (m+2217) (total - total / 2)
-  word128 (m+2233) 0
-  word128 (m+2249) 0
   word128 (m+2843) 0
   word128 (m+2915) 0
+  return total
+
+@[noinline] def noExposure (m : Ptr) : SolanaM Unit := do
   -- Asset-0 open interest, position counts, loss accumulators, modes and barriers.
   empty128Bytes (m+1911)
   empty128Bytes (m+2055)
   check ((← loadU8 m 2199) == 0 && (← loadU8 m 2200) == 0)
   word128 (m+2265) 0
+
+/-- Credit the lower side first, then split the rest, odd atom to short. -/
+@[noinline] def creditLong (long short amount : UInt64) : UInt64 :=
+  if long <= short then
+    let gap := short - long
+    if amount <= gap then amount else gap + (amount - gap) / 2
+  else
+    let gap := long - short
+    if amount <= gap then 0 else (amount - gap) / 2
+
+/-- Debit the higher domain first, odd atom to long. Only the actually
+    paid principal is debited this way. Surplus follows the residual mix. -/
+@[noinline] def debitLong (long short paid nominal : UInt64) : SolanaM UInt64 := do
+  let principal := if paid <= nominal then paid else nominal
+  let shortPart := creditLong long short principal
+  let debit := principal - shortPart
+  check (debit <= long && shortPart <= short)
+  if paid <= principal then return debit
+  let residual := long + short - principal
+  check (paid - principal <= residual)
+  let extra ← Math.mulDiv64 (paid - principal) (long - debit) residual
+  return debit + extra
 
 @[noinline] def token (acc tok pool : AccountView) (authority : Ptr) : SolanaM Unit := do
   same (ownerPtr acc) (keyPtr tok)
@@ -253,17 +275,16 @@ open Adapter (check same seed)
   same (ownerPtr pool) program
   check ((← dataLen pool) == 272)
   check ((← readDataU64 pool 0) == 0x314c4f4f50425553 && (← readDataU64 pool 40) == 0)
-  check ((← readDataU8 pool 88) == 0 && (← readDataU8 pool 90) == 0)
-  check ((← readDataU32 pool 91) == 0 && (← readDataU8 pool 95) == 0)
+  check ((← readDataU8 pool 88) <= 1 && (← readDataU8 pool 90) == 0)
   same (dataPtr pool+48) (keyPtr vault)
   same (dataPtr pool+96) (keyPtr market)
   same (dataPtr pool+128) (keyPtr engine)
   let w ← stackAlloc 760
   preparePool w pool program
   let total ← readDataU64 pool 80
-  check (total <= 10000000000000000)
-  checkShares (dataPtr pool+192) total
-  healthy market pool total
+  let live ← liveBalance market pool
+  let oldLong ← remaining (dataPtr market+2201)
+  let oldShort := live - oldLong
   token wallet tok pool (keyPtr owner)
   token holding tok pool (keyPtr pool)
   same (ownerPtr vault) (keyPtr tok)
@@ -273,14 +294,14 @@ open Adapter (check same seed)
   if deposit then
     CPI.checkSystemProg a9
     check (now >= (← readDataU64 pool 256) && now < (← readDataU64 pool 240))
-    check (total + qty <= 10000000000000000)
+    check (live + qty <= 10000000000000000 && total + qty >= total)
+    noExposure (dataPtr market)
   else
     vaultPda market a7 engine
     check ((← dataLen pos) == 120)
   positionPda owner pool pos a9 program
   let principal ← readDataU64 pos 72
   check (principal <= total)
-  checkShares (dataPtr pos+104) principal
   let before ← readDataU64 wallet 64
   let transient ← readDataU64 holding 64
   let funds ← readDataU64 vault 64
@@ -290,41 +311,48 @@ open Adapter (check same seed)
       check (qty == principal && (← loadU64 ix 9) == (← readDataU64 pos 89))
   let nextTotal := if deposit then total + qty else total - qty
   let nextPrincipal := if deposit then principal + qty else principal - qty
-  let oldLong := total / 2
-  let newLong := nextTotal / 2
   if deposit then
+    InsuranceShares.deposit pool pos qty live
     transfer w wallet holding owner tok qty false
     prepareEngine w pool market holding vault
     info w 4 tok 0 0
-    let credit := newLong - oldLong
+    let credit := creditLong oldLong oldShort qty
     if credit != 0 then engineCall w engine 56 0 credit
     if qty != credit then engineCall w engine 56 1 (qty - credit)
     check (before >= qty && (← readDataU64 wallet 64) == before - qty)
     check ((← readDataU64 vault 64) == funds + qty)
+    check ((← liveBalance market pool) == live + qty)
+    check ((← remaining (dataPtr market+2201)) == oldLong + credit)
     writeDataU64 pos 89 now
   else
-    -- Withdrawal consumes long first. To debit short we withdraw through
-    -- the required short atom and return the remaining long budget.
-    let restore := if oldLong - newLong == qty then 0 else newLong
-    prepareEngine w pool market holding vault
-    info w 4 a7 0 0
-    info w 5 tok 0 0
-    engineCall w engine 57 0 (qty + restore)
-    if restore != 0 then
-      info w 4 tok 0 0
-      engineCall w engine 56 0 restore
-    transfer w holding wallet pool tok qty true
-    check ((← readDataU64 wallet 64) == before + qty)
-    check (funds >= qty && (← readDataU64 vault 64) == funds - qty)
+    let paid ← InsuranceShares.redeem pool pos qty live
+    -- A wiped claim still retires principal. No SPL or engine CPI is
+    -- valid for zero. Custody was checked even on this branch.
+    if paid != 0 then
+      noExposure (dataPtr market)
+      let debit ← debitLong oldLong oldShort paid qty
+      check (debit <= paid && debit <= oldLong && paid - debit <= oldShort)
+      -- Asset withdrawals consume long first. When short is needed,
+      -- re-credit the long remainder in the same transaction.
+      let restore := if debit == paid then 0 else oldLong - debit
+      prepareEngine w pool market holding vault
+      info w 4 a7 0 0
+      info w 5 tok 0 0
+      engineCall w engine 57 0 (paid + restore)
+      if restore != 0 then
+        info w 4 tok 0 0
+        engineCall w engine 56 0 restore
+      transfer w holding wallet pool tok paid true
+      check ((← readDataU64 wallet 64) == before + paid)
+      check (funds >= paid && (← readDataU64 vault 64) == funds - paid)
+      check ((← liveBalance market pool) == live - paid)
+      check ((← remaining (dataPtr market+2201)) == oldLong - debit)
     let prior ← readDataU64 pos 80
-    let sum := prior + qty
+    let sum := prior + paid
     writeDataU64 pos 80 (if sum < prior then 0xffffffffffffffff else sum)
     if nextPrincipal == 0 then writeDataU8 pos 88 1
   check ((← readDataU64 holding 64) == transient)
-  healthy market pool nextTotal
   writeDataU64 pool 80 nextTotal
   writeDataU64 pos 72 nextPrincipal
-  recordShares (dataPtr pool+192) nextTotal
-  recordShares (dataPtr pos+104) nextPrincipal
 
 end DecisionGov.InsurancePoolProgram

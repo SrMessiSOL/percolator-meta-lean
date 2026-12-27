@@ -1,6 +1,6 @@
 import DecisionGov.InsurancePoolProgram
 
-/-! Current-layout asset-0 principal pool, explicit Genesis window and
+/-! Current-layout asset-0 insurance pool, explicit Genesis window and
     co-signed transfer of the three v16 asset roles. -/
 set_option autoImplicit false
 namespace DecisionGov.InsuranceSetup
@@ -75,7 +75,7 @@ def init (input : Ptr) : SolanaM Unit := do
   check ((← Input.numAccounts input) == 9)
   let (payer,mint,pool,vault,market,engine,sys,vote,coin,ix,program) ← Input.parse9 input
   check (ix.len == 34)
-  check ((← loadU8 ix.ptr 0) == 3 && (← loadU64 ix.ptr 1) == 0 && (← loadU8 ix.ptr 9) == 0)
+  check ((← loadU8 ix.ptr 0) == 3 && (← loadU64 ix.ptr 1) == 0 && (← loadU8 ix.ptr 9) <= 1)
   AccountView.requireNonDup payer
   AccountView.requireNonDup mint
   AccountView.requireNonDup pool
@@ -93,7 +93,7 @@ def init (input : Ptr) : SolanaM Unit := do
   checkVault w mint vault market engine
   voteAddress w ix.ptr vote coin pool
   -- Before allocation the seeds refer to the instruction and account keys.
-  -- Policy and domain are both zero in this profile.
+  -- Policy can be 0 or 1. Asset 0 supplies the zero insurance domain byte.
   storeU64 w 208 0x656764656c627573
   storeU64 w 216 0x6c6f6f705f72
   seed w 0 (w+208) 14
@@ -103,7 +103,7 @@ def init (input : Ptr) : SolanaM Unit := do
   seed w 64 (keyPtr engine) 32
   seed w 80 (keyPtr coin) 32
   seed w 96 (ix.ptr+9) 1
-  seed w 112 (ix.ptr+9) 1
+  seed w 112 (ix.ptr+1) 1
   seed w 128 (ix.ptr+10) 8
   seed w 144 (ix.ptr+18) 8
   seed w 160 (ix.ptr+26) 8
@@ -118,7 +118,7 @@ def init (input : Ptr) : SolanaM Unit := do
   storeU64 p 40 0
   pubkeyCopy (p+48) (keyPtr vault)
   storeU64 p 80 0
-  storeU64 p 88 0
+  storeU64 p 88 (← loadU8 ix.ptr 9).toUInt64
   storeU8 p 89 (← loadU8 w 256)
   pubkeyCopy (p+96) (keyPtr market)
   pubkeyCopy (p+128) (keyPtr engine)
@@ -148,7 +148,7 @@ def accept (input : Ptr) : SolanaM Unit := do
   check (← isWritable market)
   SubledgerProgram.poolHeader pool program
   check ((← dataLen pool) == 272)
-  check ((← readDataU64 pool 40) == 0 && (← readDataU8 pool 88) == 0 && (← readDataU8 pool 90) == 0)
+  check ((← readDataU64 pool 40) == 0 && (← readDataU8 pool 88) <= 1 && (← readDataU8 pool 90) == 0)
   same (dataPtr pool+96) (keyPtr market)
   same (dataPtr pool+128) (keyPtr engine)
   venue market engine

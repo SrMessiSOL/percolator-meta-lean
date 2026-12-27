@@ -65,7 +65,7 @@ def initialize_market(vm, payer, market, mint):
 class Fixture:
     """Setup calls the original Rust programs, prior to either replay."""
 
-    def __init__(self, engine, rust):
+    def __init__(self, engine, rust, policy=0):
         vm, payer = fresh_vm()
         set_time(vm, START-1, 2300)
         vm.add_program(ENGINE, engine)
@@ -82,9 +82,9 @@ class Fixture:
         self.authority = addr(ENGINE, b'vault', self.market)
         self.vault = token(vm, mint, self.authority)
         self.pool = addr(SUB, b'subledger_pool', mint, u64(0), self.market, ENGINE,
-                         coin, bytes(1), bytes(1), u64(WINDOW), u64(START), u64(DELAY))
+                         coin, bytes([policy]), bytes(1), u64(WINDOW), u64(START), u64(DELAY))
         vote = addr(VOTE, b'gv_config', coin, self.pool, u64(DELAY), u64(START))
-        data = pack('<BQBQQQ', 3, 0, 0, WINDOW, START, DELAY)
+        data = pack('<BQBQQQ', 3, 0, policy, WINDOW, START, DELAY)
         roles = [a(admin, 'sw'), a(mint), a(self.pool, 'w'), a(self.vault), a(self.market),
                  a(ENGINE), a(SYS), a(vote), a(coin)]
         self.creator = payer
@@ -305,14 +305,14 @@ def read(path):
 def scope_checks(f, binary):
     """These Lean-only cases use synthetic account edits to exercise scope limits."""
     cases = [
-        ('surplus', f.market, 765, 101),
-        ('loss', f.market, 765, 99),
+        ('inconsistent insurance high', f.market, 765, 101),
+        ('inconsistent insurance low', f.market, 765, 99),
         ('reserved insurance', f.market, 909, 1),
         ('open interest', f.market, 1911, 1),
         ('pending loss', f.market, 2265, 1),
-        ('reset generation', f.pool, 91, 1),
-        ('changed supply', f.pool, 192, 1),
-        ('changed position', f.positions[0], 104, 1),
+        ('future generation', f.positions[0], 99, 1),
+        ('supply below current shares', f.pool, 195, 0),
+        ('shares above supply', f.positions[0], 104, 1),
     ]
     vm, payer = f.bank(binary)
     set_time(vm, START, 2300)

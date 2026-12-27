@@ -4,7 +4,7 @@ import DecisionGov.Subledger
 Natural-number equations for the at-par branch of InsurancePoolProgram.flow.
 The pool holds one live asset with no encumbrances. The two remaining budgets
 are floor(total / 2) and its complement. Generation and scale are zero.
-The runtime checks these conditions before and after its calls.
+This is the balanced special case of the live-budget calculations.
 
 These statements concern integer amounts, including the two-word share
 calculation. They assume valid accounts and successful transfers. They do not

@@ -6,12 +6,12 @@ from pathlib import Path
 from subprocess import check_output, run
 import sys
 
-from parity import PIN, ROOT, COMPARE, V16_COMPARE, source_functions
+from parity import PIN, ROOT, COMPARE, V16_COMPARE, ACCOUNT_READERS, SURPLUS_COMPARE, source_functions
 
 repo = Path(sys.argv[1]).resolve()
 wanted = {
     'market-controller/src/lib.rs': ['admin_tag_allowed'],
-    'percolator-accounting/src/lib.rs': sorted(COMPARE['percolator-accounting']),
+    'percolator-accounting/src/lib.rs': sorted(COMPARE['percolator-accounting'] - ACCOUNT_READERS),
     'genesis-vote/src/lib.rs': ['vote_weight'],
     'distribution/src/lib.rs': ['entry_offset'],
     'setup/src/lib.rs': ['raw_supply'],
@@ -19,13 +19,16 @@ wanted = {
     'twap-program/src/lib.rs': sorted(COMPARE["twap-program"]),
     'residual-distributor/src/lib.rs': ['points_to_amount', 'trader_live_cap', 'floor_log2'],
     'twap/src/math.rs': ['floor_log2', 'log_time_weight', 'mul_div_floor'],
-    'twap/src/surplus.rs': ['apply_reversal', 'compare_fraction', 'compare_bid_quality'],
+    'twap/src/surplus.rs': sorted(SURPLUS_COMPARE),
 }
 parts = {}
 v16_symbols = set()
+reader_symbols = set()
 for path, start, end, name, testing in source_functions(repo):
     if not testing and path == 'twap/src/percolator_v16.rs':
         v16_symbols.add(name)
+    if not testing and path == 'percolator-accounting/src/lib.rs' and name not in wanted[path]:
+        reader_symbols.add(name)
     if testing or name not in wanted.get(path, ()):
         continue
     lines = (repo/path).read_text(encoding='utf-8').splitlines()
@@ -36,7 +39,10 @@ if set(parts) != {(path, fn) for path, fs in wanted.items() for fn in fs}:
     raise ValueError("Rust reference function missing")
 if v16_symbols != V16_COMPARE:
     raise ValueError("Unexpected v16 instruction builder inventory")
+if reader_symbols != ACCOUNT_READERS:
+    raise ValueError("Unexpected v16 accounting reader inventory")
 compared = {(path.split('/')[0], fn) for path, fn in parts} | {('twap', fn) for fn in v16_symbols}
+compared |= {('percolator-accounting', fn) for fn in reader_symbols}
 if compared != {(c, fn) for c, names in COMPARE.items() for fn in names}:
     raise ValueError("Reference list disagrees with the inventory")
 
@@ -56,15 +62,24 @@ def rust_type(src, name):
     return match.group()
 
 
+def methods(path, names):
+    for name in names:
+        body = parts[path, name]
+        if '::' in name:
+            body = 'impl ' + name.split('::')[0] + ' {\n' + body + '\n}'
+        yield body
+
+
 accounting = (repo/'percolator-accounting/src/lib.rs').read_text(encoding='utf8')
 types = '\n'.join(rust_type(sublib, t) for t in ('Pool', 'Position', 'PoolSeedVersion', 'PoolSeedBytes'))
 account_types = '\n'.join('#[allow(dead_code)]\n#[derive(Debug, Clone, Copy)]\n' + rust_type(accounting, t)
                           for t in ('ReadError', 'InsuranceDomainBalance', 'InsuranceAssetBalance',
                                     'InsuranceWithdrawalPlan'))
 preamble = "\n".join(constants) + """
-use std::cmp::Ordering;
-enum SurplusError { InvalidBid, ArithmeticOverflow }
-struct RankableBid { index:usize, remaining_coin:Amount, remaining_usdc:Amount }
+use std::cmp::{min, Ordering};
+#[derive(Debug, Clone, Copy)]
+enum SurplusError { InvalidBid, ArithmeticOverflow, InvalidAmount, InsufficientInsuranceSurplus,
+                    InvalidBidder, BidOverfilled, TooManyBids, TwapPolicyMismatch, InvalidTwapWindow }
 fn order(result:Result<Ordering,SurplusError>) -> String {
     result.map_or("-".to_string(),|v|format!("{:?}",v))
 }
@@ -86,13 +101,23 @@ for path, names in wanted.items():
         code = ('mod percolator_accounting {\n' + account_types + '\n' + code + '\n}\n'
                 'use percolator_accounting::{balanced_insurance_domains, InsuranceWithdrawalPlan};')
     if path == 'subledger/src/lib.rs':
-        items = [types]
-        for name in names:
-            body = parts[path, name]
-            if '::' in name:
-                body = 'impl ' + name.split('::')[0] + ' {\n' + body + '\n}'
-            items.append(body)
+        items = [types, *methods(path, names)]
         items.append((ROOT/'scripts/insurance_reference.rs').read_text(encoding='utf8'))
+        code = '\n'.join(items)
+    if path == 'twap/src/surplus.rs':
+        original = (repo/path).read_text(encoding='utf8')
+        items = re.findall(r'^pub const (?:MARKET_0_SURPLUS_BUY_BURN_BPS|BPS_DENOMINATOR|'
+                           r'TARGET_SLOTS_PER_SECOND|TWAP_INTERVAL_\w+|MAX_TWAP_\w+): .*?;$',
+                           original, re.M)
+        for name in ('Market0Surplus', 'Market0Insurance', 'RegisteredBid', 'RankableBid',
+                     'TwapBuyBurnSchedule', 'TwapBuyBurnState', 'BuyBurnExecution', 'BuyBurnFill',
+                     'PlannedBuyBurn', 'PlannedBidUpdate'):
+            derive = 'Default' if name in ('BuyBurnExecution', 'PlannedBuyBurn') else 'Clone, Copy'
+            # Keep these types local to the harness, like the stand-in Pubkey.
+            fields = rust_type(original, name).removeprefix('pub ')
+            items.append(f'#[derive({derive})]\n' + fields)
+        items.extend(methods(path, names))
+        items.append((ROOT/'scripts/surplus_reference.rs').read_text(encoding='utf8'))
         code = '\n'.join(items)
     if path == 'twap/src/math.rs':
         code = 'mod twap { use super::{Amount,Slot};\n' + code + '\n}'
@@ -132,6 +157,7 @@ source = preamble + """
 fn opt(x: Option<u128>) -> String { x.map_or("-".to_string(), |v|v.to_string()) }
 fn main() {
     insurance_tests();
+    surplus_tests();
     auction::book_tests();
     for t in 0..=255 { println!("{}", admin_tag_allowed(t)); }
     for n in 0..=300 {
@@ -194,11 +220,15 @@ rs = out/'reference.rs'
 rs.write_text(source, encoding='utf-8')
 
 
-def compare(reference, lean_script):
-    binary = out/(reference.stem + ('.exe' if os.name == 'nt' else ''))
-    run(['rustc', '--edition=2021', '-C', 'overflow-checks=yes', str(reference), '-o', str(binary)],
-        env={**os.environ, 'TWAP_SRC': str(repo/'twap/src')}, check=True)
-    rust = check_output([str(binary)], text=True).splitlines()
+def compare(reference, lean_script, *, cargo=False):
+    if cargo:
+        command = ['cargo', 'run', '--quiet', '--locked', '--manifest-path', str(reference)]
+    else:
+        binary = out/(reference.stem + ('.exe' if os.name == 'nt' else ''))
+        run(['rustc', '--edition=2021', '-C', 'overflow-checks=yes', str(reference), '-o', str(binary)],
+            env={**os.environ, 'TWAP_SRC': str(repo/'twap/src')}, check=True)
+        command = [str(binary)]
+    rust = check_output(command, cwd=ROOT, text=True).splitlines()
     report = run(['lean', '-DwarningAsError=true', '--run', 'scripts/'+lean_script], cwd=ROOT,
                  env={**os.environ, 'LEAN_PATH': str(ROOT/'build/test')}, text=True, capture_output=True)
     if report.returncode:
@@ -209,14 +239,43 @@ def compare(reference, lean_script):
     return len(rust)
 
 
+def account_readers():
+    # Use the original accounting module verbatim, including private readers.
+    # Only the wrapper's PORTFOLIO_ID_OFF requires a local constant adapter.
+    project = out/'accounting'
+    project.mkdir(exist_ok=True)
+    dependency = re.search(r'^percolator = .*$', (repo/'Cargo.toml').read_text(encoding='utf8'), re.M)
+    manifest = project/'Cargo.toml'
+    manifest.write_text("""[package]
+name = "accounting-reference"
+version = "0.1.0"
+edition = "2021"
+[[bin]]
+name = "accounting-reference"
+path = "main.rs"
+[dependencies]
+""" + dependency.group() + "\n[workspace]\n[profile.dev]\nincremental = false\n", encoding='utf8')
+    (project/'Cargo.lock').write_bytes((ROOT/'scripts/accounting_reference.lock').read_bytes())
+    driver = (ROOT/'scripts/accounting_reference.rs').read_text(encoding='utf8')
+    (project/'main.rs').write_text(accounting + '\n' + driver, encoding='utf8')
+    return compare(manifest, 'AccountingDifferential.lean', cargo=True)
+
+
 rows = compare(rs, 'Differential.lean')
 # Pin the fixture sizes so deleting the same group in both drivers still fails.
 # Accounts and seeds, domain planning, and generation updates respectively.
 insurance_rows = 203 + 14 * (7 + 9 * 9) + 10 * 7 * (7 + 10)
-if rows != 4021 + insurance_rows:
-    raise SystemExit('Unexpected differential fixture count')
+# Surplus snapshots, event updates, schedules, bid quotes and sequential fills.
+surplus_rows = 7 * (7 + 5 * 9) + 3 * 8 + 11 * 8 + 5 * (1 + 3 * 2 * 9)
+if rows != 4021 + insurance_rows + surplus_rows:
+    raise SystemExit(f'Unexpected differential fixture count {rows}')
 v16_rows = compare(ROOT/'scripts/v16_reference.rs', 'V16Differential.lean')
 if v16_rows != 9 * 31:
     raise SystemExit('Unexpected v16 output count')
+reader_rows = account_readers()
+if reader_rows != 691:
+    raise SystemExit(f'Unexpected accounting output count {reader_rows}')
 print(f"PASS  {len(v16_symbols)} v16 functions in {v16_rows} rows including keys, flags and instruction bytes")
-print(f"PASS  {len(compared)} Rust functions from {PIN}, {rows + v16_rows} matching output rows")
+print(f"PASS  {len(reader_symbols)} v16 readers in {reader_rows} rows including balances, custody keys and read errors")
+print(f"PASS  {len(SURPLUS_COMPARE) - 3} additional TWAP functions in {surplus_rows} rows including losses, floor recovery and burns")
+print(f"PASS  {len(compared)} Rust functions from {PIN}, {rows + v16_rows + reader_rows} matching output rows")

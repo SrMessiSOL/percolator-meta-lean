@@ -75,6 +75,8 @@ def queue(context, executor, index, vault, inner):
     writable = list(dict.fromkeys(m.pubkey for m in inner.accounts if m.is_writable))
     readonly = list(dict.fromkeys(m.pubkey for m in inner.accounts if m.pubkey not in writable))
     keys = [vault] + [key for key in writable + readonly if key != vault]
+    if fut not in keys:  # The callee can require an exact account list excluding itself.
+        keys.append(fut)
     indices = bytes(keys.index(m.pubkey) for m in inner.accounts)
     msg = (bytes([1, int(vault in writable), len(writable) - int(vault in writable), len(keys)])
            + b"".join(map(bytes, keys)) + bytes([1, keys.index(fut), len(indices)]) + indices

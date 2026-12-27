@@ -1,4 +1,4 @@
-# DecisionGov v0.10.0 · Local integration evidence
+# DecisionGov v0.11.0 · Local integration evidence
 
 ## Two Percolator revisions
 
@@ -15,6 +15,12 @@ Canonical address checks for Futarchy and Squads run in a separate read-only Lea
 The four-program regression profile below pins the earlier `entrypoint` ABI. Its Core and Insurance binaries are independent of the dispatch test.
 
 DecisionGov translates passed MetaDAO v0.6.0 decisions into the 144-byte `GVRP` account that Percolator Incentives reads. The local experiments use LiteSVM, disposable keys and mock assets. They require no Solana RPC. No live deployment or audit is claimed.
+
+### Governance boundaries
+
+The pinned [Incentives initializer](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Incentives/Impl/Init.lean#L49-L67) sets one governance program and one realm. The [scope test](scripts/governance_scope.py) obtains a rate decision through signed swaps and Squads execution. It copies that receipt into three isolated banks with freshly initialized configurations. [Only the matching pair succeeded](results/governance-scope.txt). A compatible producer would have to authenticate its own decisions and own the expected proposal accounts. No alternate live DAO was tested.
+
+The [Rust TWAP initializer](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L641-L669) separately requires the named authority to control the Squads configuration and be its only all-permissions member. It enforces a delay of at least a week. The test uses a disposable member in this role. Checking the configured key and the Squads structure alone does not prove that the key belongs to a deployed Futarchy program.
 
 ## What changes in the local governance profile?
 

@@ -69,6 +69,36 @@ V16_COMPARE = set("""
     hl_post_discount_symmetric_trade_fee_policy_ix default_permissionless_market_init_fee_ix
     default_market_0_fee_capture_ixs
 """.split())
+ACCOUNT_READERS = set("""
+    PortfolioRewardSnapshot::has_reward_telemetry bytes read_u16 read_u32 read_u64 read_u128
+    validate_header validate_market read_portfolio_reward_snapshot
+    read_portfolio_reward_snapshot_for_cleanup read_portfolio_reward_snapshot_inner
+    validate_asset market_slot_counts asset_wrapper_offset asset_engine_offset
+    read_market_authority read_maintenance_fee_per_slot read_permissionless_market_init_fee
+    read_trade_fee_base_bps read_permissionless_resolve_policy permissionless_resolution_matured
+    all_secondary_assets_retired market_is_resolved_and_empty market_is_live
+    asset_has_position_or_loss_state read_asset_backing_balances read_asset_backing_authority
+    read_asset_market_id read_asset_insurance_authority read_asset_insurance_operator
+    read_asset_admin read_asset_insurance_balance read_asset_insurance_remaining
+""".split())
+SURPLUS_COMPARE = set("""
+    Market0Surplus::surplus Market0Surplus::buy_burn_budget Market0Surplus::buy_burn_budget_at_bps
+    Market0Surplus::retained_surplus Market0Surplus::retained_surplus_at_bps
+    Market0Insurance::new Market0Insurance::new_with_buy_burn_bps Market0Insurance::surplus
+    Market0Insurance::expected_floor Market0Insurance::withdrawable_surplus Market0Insurance::snapshot
+    Market0Insurance::record_profit Market0Insurance::set_surplus_buy_burn_bps
+    Market0Insurance::record_loss Market0Insurance::pull_surplus
+    RegisteredBid::new RegisteredBid::pending_coin_for_usdc RegisteredBid::remaining_usdc
+    RegisteredBid::remaining_coin RegisteredBid::coin_for_fill
+    TwapBuyBurnSchedule::new TwapBuyBurnSchedule::new_with_buy_burn_bps
+    TwapBuyBurnSchedule::market_0_default TwapBuyBurnSchedule::market_0_default_with_buy_burn_bps
+    TwapBuyBurnSchedule::new_interval TwapBuyBurnSchedule::new_interval_with_buy_burn_bps
+    TwapBuyBurnSchedule::budget_released_by TwapBuyBurnSchedule::next_interval_target_after
+    TwapBuyBurnState::new TwapBuyBurnState::executable_budget TwapBuyBurnState::next_releasable_budget_by
+    TwapBuyBurnState::execute TwapBuyBurnState::plan_execution top_bid_indices rankable_bid
+    compare_bid_quality validate_fresh_bid compare_fraction apply_reversal
+    validate_twap_interval_count validate_surplus_buy_burn_bps
+""".split())
 COMPARE = {
     "market-controller": {"admin_tag_allowed"},
     "subledger": {
@@ -89,25 +119,24 @@ COMPARE = {
     "twap-program": {"cmp_bid", "cmp_rate", "wide_product", "mul_div_floor",
                      "slot_off", "book_rd_key", "book_rd_u128", "book_rd_u64", "book_wr_u128",
                      "as_u64","gcd_u64"},
-    "percolator-accounting": {"balanced_insurance_domains", "plan_insurance_withdrawal_to_domains"},
+    "percolator-accounting": ACCOUNT_READERS | {"balanced_insurance_domains", "plan_insurance_withdrawal_to_domains"},
     "genesis-vote": {"vote_weight"},
     "distribution": {"entry_offset"},
     "setup": {"raw_supply"},
     "residual-distributor": {"points_to_amount", "trader_live_cap", "floor_log2"},
-    "twap": V16_COMPARE | {"floor_log2", "log_time_weight", "mul_div_floor",
-             "apply_reversal", "compare_fraction", "compare_bid_quality"},
+    "twap": V16_COMPARE | SURPLUS_COMPARE | {"floor_log2", "log_time_weight", "mul_div_floor"},
 }
 GAP = {
     "distribution": "Create and authenticate the original PDAs and run the Rust-layout SPL instructions.",
     "genesis-vote": "Connect ballot and proposal accounts to the original subledger and distribution CPIs.",
     "market-controller": "InitMarket calls both a test probe and the [v16 engine](../RUNTIME.md#v16-market-initialization). Other handlers model transfers, custody and retirement with external runtime facts.",
-    "percolator-accounting": "Bind layout parameters to the pinned external engine and authenticate owners. The reader receives offsets, scale and account identity from the caller.",
+    "percolator-accounting": "The [Rust reader](../scripts/accounting_reference.rs) uses the pinned engine's native field offsets. The [Lean driver](../scripts/AccountingDifferential.lean) supplies its own layout and compares the same synthetic bytes, including read error categories. The production caller must still supply the correct layout and authenticate account owners.",
     "residual-distributor": "Verify live and archived portfolio bindings against real engine layouts and implement account execution for registration, crystallization, freeze and claim.",
     "setup": "Run the Lean-generated initialization plan against a bank and compare instruction bytes.",
     "sim": "Replay the original farm scenarios against the same market and token accounts.",
-    "subledger": "The executables cover locks, principal checks and a [v16 insurance profile](../RUNTIME.md#insurance-pool) at par. Losses, surplus, share resets, legacy exits and the TWAP handoff still need runtime coverage. A 96-byte position has no persistent lock bit.",
-    "twap": "Check PDA derivations, instruction bytes and bid transitions against the pinned client.",
-    "twap-program": "The executable covers four Squads-controlled setters. Further work includes custody handoffs, escrow, token movement, settlement and shutdown on the runtime.",
+    "subledger": "The executables cover locks, principal checks and a [v16 insurance profile](../RUNTIME.md#insurance-pool) including losses, surplus, share resets and the TWAP handoff. Legacy exits, reserved collateral and terminal returns remain outside that profile. A 96-byte position has no persistent lock bit.",
+    "twap": "The [surplus driver](../scripts/surplus_reference.rs) compares host-side losses, floor recovery, bid ordering, scheduled pulls and burns. Test PDA derivation, escrow and the remaining bid-book transitions against the pinned client.",
+    "twap-program": "The executable covers four Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, escrow, auction settlement, burn and shutdown on the runtime.",
 }
 
 
@@ -283,7 +312,7 @@ def match(path, line, symbol):
             group = symbol.split("::")[0]
             group = {"TwapBuyBurnSchedule":"Schedule","TwapBuyBurnState":"State","RegisteredBid":"Bid"}.get(group,group)
             if fn == "pending_coin_for_usdc":
-                return partial("Twap","Bid.coinForFill")
+                return model("Twap","Bid.new")
             return model("Twap",group+"."+camel(fn.removesuffix("_with_buy_burn_bps")))
         if fn == "top_bid_indices":
             return model("Twap","Bid.topBidIndices")
@@ -342,6 +371,13 @@ def generate(repo):
         if crate == "subledger" and symbol in INSURANCE_RUNTIME:
             reference += (f" · [sBPF](../DecisionGov/{INSURANCE_RUNTIME[symbol]}.lean)"
                           " · [test](../results/insurance-v16.txt)")
+            if INSURANCE_RUNTIME[symbol] == "InsurancePoolProgram":
+                reference += " · [loss and yield](../results/insurance-loss.txt)"
+        if crate == "subledger" and symbol == "process_handoff_to_twap":
+            reference += " · [sBPF](../DecisionGov/InsuranceCustody.lean) · [test](../results/insurance-custody.txt)"
+        if crate == "twap-program" and symbol in ("process_accept_from_subledger",
+                                                  "process_accept_custody", "process_return_to_subledger"):
+            reference += " · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/insurance-custody.txt)"
         rows[crate].append((level, f"| {loc} | {path.split('/', 1)[1]} L{line} | {level} | {reference} |"))
     if errors:
         raise ValueError("\n" + "\n".join(errors))
@@ -365,7 +401,8 @@ def generate(repo):
         "checks the Lean result on finite inputs. The [output](results/differential.txt) counts rows, not proofs. "
         "The harness supplies type aliases, constants, a minimal error type and stand-ins for keys, account metadata and instructions. "
         "The 40 v16 functions include helpers exercised through the builders. Checks compare success or rejection "
-        "and returned values without distinguishing error codes. This does not establish equivalence for all inputs.",
+        "and returned values. The accounting reader cases additionally match read error categories. "
+        "This does not establish equivalence for all inputs.",
         "- **Model** maps to a Lean calculation, codec, state transition or instruction plan. "
         "Runtime facts such as address derivation may come from the caller. These mappings still need cross-checks against Rust.",
         "- **Part** covers a subset of the function. See the crate notes for missing account checks, side effects or runtime integration.",
@@ -400,11 +437,14 @@ def generate(repo):
         "",
         "## Integration boundary",
         "",
-        "The [governance entrypoint](Percolator/GovernanceModule.lean) targets the separate "
+        "The [typed governance entrypoint](dispatch/Percolator/GovernanceModule.lean) targets the separate "
         "[Percolator Lean consumer](INTEGRATION.md). It produces or vetoes GVRP receipts for Incentives. "
         "That test does not count as a port of the Rust genesis ballot, custody or TWAP programs.",
         "",
         "## Reproduce",
+        "",
+        "Run after `node scripts/test.mjs`. The reader tests require 64-bit Rust and Cargo. "
+        "Cargo fetches the pinned Percolator engine and locked dependencies on the first run.",
         "",
         "With the [pinned tools and checkouts](.github/workflows/verify.yml) and the Lean modules built, run",
         "",

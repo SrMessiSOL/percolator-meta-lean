@@ -2,7 +2,7 @@
 
 [Inventory and definitions](../PORTING.md)
 
-The executable covers four Squads-controlled setters. Further work includes custody handoffs, escrow, token movement, settlement and shutdown on the runtime.
+The executable covers four Squads-controlled setters, live custody handoff and recovery. Remaining work includes resolved-market recovery, escrow, auction settlement, burn and shutdown on the runtime.
 
 | Rust symbol | File | Evidence | Lean counterpart |
 |---|---|---|---|
@@ -24,9 +24,9 @@ The executable covers four Squads-controlled setters. Further work includes cust
 | [`process_set_economics`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L803-L871) | src/lib.rs L803 | Part | [`DecisionGov.TwapWire.processSetEconomics`](../DecisionGov/TwapWire.lean#L300) |
 | [`process_set_reserved_floor`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L879-L923) | src/lib.rs L879 | Part | [`DecisionGov.TwapWire.processSetReservedFloor`](../DecisionGov/TwapWire.lean#L291) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/twap-sbf.txt) |
 | [`process_accept_operator`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L938-L963) | src/lib.rs L938 | Part | [`DecisionGov.TwapCustody.processAcceptOperator`](../DecisionGov/TwapCustody.lean#L108) |
-| [`process_accept_from_subledger`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L973-L1006) | src/lib.rs L973 | Part | [`DecisionGov.TwapCustody.processAcceptFromSubledger`](../DecisionGov/TwapCustody.lean#L115) |
-| [`process_accept_custody`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L1009-L1175) | src/lib.rs L1009 | Part | [`DecisionGov.TwapCustody.processAcceptCustody`](../DecisionGov/TwapCustody.lean#L83) |
-| [`process_return_to_subledger`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L1192-L1427) | src/lib.rs L1192 | Part | [`DecisionGov.TwapCustody.processReturnToSubledger`](../DecisionGov/TwapCustody.lean#L126) |
+| [`process_accept_from_subledger`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L973-L1006) | src/lib.rs L973 | Part | [`DecisionGov.TwapCustody.processAcceptFromSubledger`](../DecisionGov/TwapCustody.lean#L115) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/insurance-custody.txt) |
+| [`process_accept_custody`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L1009-L1175) | src/lib.rs L1009 | Part | [`DecisionGov.TwapCustody.processAcceptCustody`](../DecisionGov/TwapCustody.lean#L83) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/insurance-custody.txt) |
+| [`process_return_to_subledger`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L1192-L1427) | src/lib.rs L1192 | Part | [`DecisionGov.TwapCustody.processReturnToSubledger`](../DecisionGov/TwapCustody.lean#L126) · [sBPF](../DecisionGov/TwapProgram.lean) · [test](../results/insurance-custody.txt) |
 | [`process_return_resolved_protocol_insurance`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L1442-L1641) | src/lib.rs L1442 | Part | [`DecisionGov.TwapCustody.processReturnResolvedProtocolInsurance`](../DecisionGov/TwapCustody.lean#L163) |
 | [`process_return_resolved_asset0_backing`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L1652-L1763) | src/lib.rs L1652 | Part | [`DecisionGov.TwapCustody.processReturnResolvedAsset0Backing`](../DecisionGov/TwapCustody.lean#L198) |
 | [`process_donate_insurance`](https://github.com/aeyakovenko/percolator-meta/blob/d1a147cc36d3302fc2115d77a8adae7b4fa87241/twap-program/src/lib.rs#L1773-L1871) | src/lib.rs L1773 | Part | [`DecisionGov.TwapCustody.processDonateInsurance`](../DecisionGov/TwapCustody.lean#L214) |

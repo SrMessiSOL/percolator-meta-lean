@@ -1,2 +1,4 @@
 PASS  40 v16 functions in 279 rows including keys, flags and instruction bytes
-PASS  109 Rust functions from d1a147cc36d3302fc2115d77a8adae7b4fa87241, 6925 matching output rows
+PASS  33 v16 readers in 691 rows including balances, custody keys and read errors
+PASS  38 additional TWAP functions in 751 rows including losses, floor recovery and burns
+PASS  180 Rust functions from d1a147cc36d3302fc2115d77a8adae7b4fa87241, 8367 matching output rows
