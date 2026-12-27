@@ -116,12 +116,13 @@ With both clean checkouts at the indicated revisions and the same external fixtu
 
 ```sh
 node scripts/incentives.cjs ../percolator-dispatch ../svm-dispatch --dispatch
+python -Bs scripts/decision_dsl.py build/dispatch-profile/governance_module.so
 python -Bs scripts/governance.py --dispatch build/dispatch-profile
 ```
 
 | Program | Entry | SHA-256 |
 |---|---|---|
-| Local producer | `Percolator.GovernanceModule.dispatch` | `f207796b25170c64d6abce56cc42653cc1050d746bfae73d02d9ef36440452df` |
+| [Typed producer](dispatch/Percolator/GovernanceModule.lean) | `Percolator.GovernanceModule.dispatch` | `69a31685886e8609f89f4c1b42d326ddd1347bc0cc6aa2ff5ccef6b5bf85ed95` |
 | Upstream consumer | `Percolator.Incentives.entry` | `c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490` |
 
 The build verifies the consumer against upstream's manifest. Both binaries are checked before the [decision and veto tests](INTEGRATION.md). The producer uses standard LeanSVM compilation. The comparison emitter does not generate a kernel certificate. These tests do not exercise the new revision's Core and Insurance programs or migrate coin-voting accounts.

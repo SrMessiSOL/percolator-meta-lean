@@ -2,7 +2,15 @@
 
 ## Two Percolator revisions
 
-The [dispatch revision](https://github.com/aeyakovenko/percolator-lean/tree/26b0e06d26e6dd5a732229a7dab22d486603645c) uses `Percolator.GovernanceModule.dispatch` and `Percolator.Incentives.entry`. [The alternative module](Percolator/GovernanceModule.lean) already exposes the former. The adapter continues to publish 144-byte proposal records. Run the [dispatch build and replay](RUNTIME.md#dispatch-compatibility) to test both programs under the compiler pinned by that revision. It has its own binary digests and cache. The tests load the same selected pair in the decision and veto banks.
+The [dispatch revision](https://github.com/aeyakovenko/percolator-lean/tree/26b0e06d26e6dd5a732229a7dab22d486603645c) uses `Percolator.GovernanceModule.dispatch` and `Percolator.Incentives.entry`. Our [typed replacement](dispatch/Percolator/GovernanceModule.lean) imports the consumer's original `GovProposal` layout. It emits a 144-byte record. Run the [dispatch build and replay](RUNTIME.md#dispatch-compatibility) to test both programs under the compiler pinned by that revision. This build has its own binary digests and cache. The tests load the same selected pair in the decision and veto banks.
+
+### What the DSL covers
+
+The replacement uses `accounts`, `Handler`, `Query`, `Scalar`, `Writes`, `dsl_entry` and `CheckedDispatch`. Four opcodes route to three handlers. Weight and mint rate share a handler, with an additional zero-target requirement on mint rate. The stored Squads message, approval and proposal bindings, account owners, signers, sizes, expiry, value limits and receipt update are declared inside these handlers. A successful instruction also emits a DSL event.
+
+[Six kernel-checked lemmas](dispatch/Percolator/DecisionProofs.lean) establish `Bounded` reads and `Safe` writes for the three declared updates. They do not establish that a decision was economically correct or certify the binary. [The direct comparison](results/decision-dsl.txt) uses synthetic signer flags in LiteSVM. It compares the old adapter with the typed producer across all six accounts, including the unchanged state on refusal. It ignores log and numeric error differences. The [signed Squads and MetaDAO integration](results/governance-dispatch.txt) is a separate test.
+
+Canonical address checks for Futarchy and Squads run in a separate read-only Lean-SVM guard before dispatch. [The pinned DSL seed type](https://github.com/aeyakovenko/lean-svm/blob/dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5/LeanSVM/Verify/DslPdaSeeds.lean) takes a four-byte tag and up to three keys or eight-byte words. The external programs use variable-length seeds, including the eleven-byte transaction prefix and a one-byte index. The guard reuses [the six existing address derivations](DecisionGov/Adapter.lean) and checks the stored bumps. It falls outside the six handler lemmas.
 
 The four-program regression profile below pins the earlier `entrypoint` ABI. Its Core and Insurance binaries are independent of the dispatch test.
 

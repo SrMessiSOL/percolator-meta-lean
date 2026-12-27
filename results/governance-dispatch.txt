@@ -1,0 +1,220 @@
+PASS  SPL Token InitializeMint2 (201 CU)
+PASS  Percolator Init (2110 CU)
+PASS  Percolator AddFirst 300 bps (6054 CU)
+PASS  Percolator AddFirst 6700 bps (7553 CU)
+PASS  Squads creates vault transaction (33134 CU)
+PASS  Squads creates active proposal (12954 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 52826 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (46183 CU)
+PASS  stake_to_proposal (42731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (61515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 152147-301661 CU per swap, TWAPs 1021139918845 / 1057312494752
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy FAIL: observed TWAP 1021139918845 vs 1057312494752 + 300 bps, Squads status 1, 201993 CU
+PASS  Squads refusal (17661 CU)
+PASS  Unpublished proposal refused by Incentives (1991 CU)
+PASS  SPL Token InitializeMint2 (201 CU)
+PASS  Percolator Init (2110 CU)
+PASS  Percolator AddFirst 300 bps (6054 CU)
+PASS  Percolator AddFirst 6700 bps (7553 CU)
+PASS  Squads creates vault transaction (33194 CU)
+PASS  Squads creates active proposal (13014 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 51335 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (46183 CU)
+PASS  stake_to_proposal (42731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (61515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 152143-301665 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 213858 CU
+PASS  Squads execution including DecisionGov CPI (43609 CU)
+PASS  Squads Approved -> Executed, decision #7 144-byte receipt #7, action 0 slot 12000
+PASS  Squads refusal (18114 CU)
+PASS  Applied action 0 through Percolator op 9 (7677 CU)
+PASS  Repeated application refused (3972 CU)
+PASS  No veto without a second successful decision (490 CU)
+PASS  Squads creates vault transaction (28488 CU)
+PASS  Squads creates active proposal (12954 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (40183 CU)
+PASS  stake_to_proposal (36731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (67515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 158147-307661 CU per swap, TWAPs 1021139918845 / 1057312494752
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy FAIL: observed TWAP 1021139918845 vs 1057312494752 + 300 bps, Squads status 1, 207993 CU
+PASS  Squads refusal (17588 CU)
+PASS  FAIL preserves pending action (490 CU)
+PASS  Squads creates vault transaction (28488 CU)
+PASS  Squads creates active proposal (12954 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (40183 CU)
+PASS  stake_to_proposal (36731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (67515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 158143-307665 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 219918 CU
+PASS  Squads execution including DecisionGov CPI (38903 CU)
+PASS  Squads Approved -> Executed, decision #8 144-byte receipt #7, action 3 slot 12000
+PASS  Squads refusal (17981 CU)
+PASS  Percolator veto op 11 (736 CU)
+PASS  Repeated veto refused (397 CU)
+PASS  Vetoed proposal cannot apply again (3562 CU)
+PASS  action 0, proposal 8 vetoed proposal 7, pending state restored
+PASS  SPL Token InitializeMint2 (201 CU)
+PASS  Percolator Init (5110 CU)
+PASS  Percolator AddFirst 300 bps (6054 CU)
+PASS  Percolator AddFirst 6700 bps (6053 CU)
+PASS  Squads creates vault transaction (33048 CU)
+PASS  Squads creates active proposal (13014 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (49183 CU)
+PASS  stake_to_proposal (45731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (61515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 152147-301661 CU per swap, TWAPs 1021139918845 / 1057312494752
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy FAIL: observed TWAP 1021139918845 vs 1057312494752 + 300 bps, Squads status 1, 201993 CU
+PASS  Squads refusal (17648 CU)
+PASS  Unpublished proposal refused by Incentives (1994 CU)
+PASS  SPL Token InitializeMint2 (201 CU)
+PASS  Percolator Init (5110 CU)
+PASS  Percolator AddFirst 300 bps (6054 CU)
+PASS  Percolator AddFirst 6700 bps (7553 CU)
+PASS  Squads creates vault transaction (33048 CU)
+PASS  Squads creates active proposal (13014 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (49183 CU)
+PASS  stake_to_proposal (45731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (61515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 152143-301665 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 213858 CU
+PASS  Squads execution including DecisionGov CPI (43448 CU)
+PASS  Squads Approved -> Executed, decision #7 144-byte receipt #7, action 1 slot 12000
+PASS  Squads refusal (18041 CU)
+PASS  Applied action 1 through Percolator op 12 (6263 CU)
+PASS  Repeated application refused (2577 CU)
+PASS  No veto without a second successful decision (444 CU)
+PASS  Squads creates vault transaction (28548 CU)
+PASS  Squads creates active proposal (13014 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (38683 CU)
+PASS  stake_to_proposal (35231 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (67515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 158147-307661 CU per swap, TWAPs 1021139918845 / 1057312494752
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy FAIL: observed TWAP 1021139918845 vs 1057312494752 + 300 bps, Squads status 1, 207993 CU
+PASS  Squads refusal (17648 CU)
+PASS  FAIL preserves pending action (444 CU)
+PASS  Squads creates vault transaction (28488 CU)
+PASS  Squads creates active proposal (12954 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 51326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (43183 CU)
+PASS  stake_to_proposal (39731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (67515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 158143-307665 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 219918 CU
+PASS  Squads execution including DecisionGov CPI (38903 CU)
+PASS  Squads Approved -> Executed, decision #8 144-byte receipt #7, action 3 slot 12000
+PASS  Squads refusal (17981 CU)
+PASS  Percolator veto op 10 (655 CU)
+PASS  Repeated veto refused (497 CU)
+PASS  Vetoed proposal cannot apply again (2127 CU)
+PASS  action 1, proposal 8 vetoed proposal 7, pending state restored
+PASS  SPL Token InitializeMint2 (201 CU)
+PASS  Percolator Init (2110 CU)
+PASS  Percolator AddFirst 300 bps (9054 CU)
+PASS  Percolator AddFirst 6700 bps (7553 CU)
+PASS  Squads creates vault transaction (33048 CU)
+PASS  Squads creates active proposal (13014 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 51326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (46183 CU)
+PASS  stake_to_proposal (42731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (61515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 152147-301661 CU per swap, TWAPs 1021139918845 / 1057312494752
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy FAIL: observed TWAP 1021139918845 vs 1057312494752 + 300 bps, Squads status 1, 201993 CU
+PASS  Squads refusal (17648 CU)
+PASS  Unpublished proposal refused by Incentives (1959 CU)
+PASS  SPL Token InitializeMint2 (201 CU)
+PASS  Percolator Init (5110 CU)
+PASS  Percolator AddFirst 300 bps (9054 CU)
+PASS  Percolator AddFirst 6700 bps (6053 CU)
+PASS  Squads creates vault transaction (33048 CU)
+PASS  Squads creates active proposal (13014 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (44683 CU)
+PASS  stake_to_proposal (41231 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (61515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 152143-301665 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 213858 CU
+PASS  Squads execution including DecisionGov CPI (43457 CU)
+PASS  Squads Approved -> Executed, decision #7 144-byte receipt #7, action 2 slot 12000
+PASS  Squads refusal (18041 CU)
+PASS  Applied action 2 through Percolator op 4 (7608 CU)
+PASS  Repeated application refused (3920 CU)
+PASS  No veto without a second successful decision (353 CU)
+PASS  Squads creates vault transaction (28548 CU)
+PASS  Squads creates active proposal (13014 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 48326 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (46183 CU)
+PASS  stake_to_proposal (42731 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (67515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 158147-307661 CU per swap, TWAPs 1021139918845 / 1057312494752
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy FAIL: observed TWAP 1021139918845 vs 1057312494752 + 300 bps, Squads status 1, 207993 CU
+PASS  Squads refusal (17648 CU)
+PASS  FAIL preserves pending action (353 CU)
+PASS  Squads creates vault transaction (28488 CU)
+PASS  Squads creates active proposal (12954 CU)
+PASS  initial spot 2000000 base + 2000000 quote units, LP authority = provider, requested recipient matches = True, 49826 CU
+PASS  initialize_proposal (29683 CU)
+PASS  stake_to_proposal (41683 CU)
+PASS  stake_to_proposal (38231 CU)
+PASS  launch rejected stake, quote or base short by one raw unit
+PASS  launch_proposal (67515 CU)
+PASS  50% of each spot reserve backs both conditional outcomes
+PASS  trader collateral split, 8 signed conditional swaps, 158143-307665 CU per swap, TWAPs 1057312494752 / 1021139918845
+PASS  post-redemption raw balances (base, quote) trader (109494, 80000) DAO AMM (1890506, 2120000) stake 100
+PASS  Futarchy PASS: observed TWAP 1057312494752 vs 1021139918845 + 300 bps, Squads status 3, 219918 CU
+PASS  Squads execution including DecisionGov CPI (38903 CU)
+PASS  Squads Approved -> Executed, decision #8 144-byte receipt #7, action 3 slot 12000
+PASS  Squads refusal (17981 CU)
+PASS  Percolator veto op 8 (495 CU)
+PASS  Repeated veto refused (358 CU)
+PASS  Vetoed proposal cannot apply again (3533 CU)
+PASS  action 2, proposal 8 vetoed proposal 7, pending state restored
+PASS  all three governance actions and all three veto paths in local banks

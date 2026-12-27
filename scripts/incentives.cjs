@@ -16,8 +16,9 @@ const mods=new Map()
 function walk(name){
   if(mods.has(name))return
   const f=name.split('.').join('/')
-  const local=current && (name.startsWith('DecisionGov.') || name==='Percolator.GovernanceModule')
-  const cwd=local?base:name.startsWith('LeanSVM')?svm:root
+  const typed=current && (name==='Percolator.GovernanceModule' || name==='Percolator.DecisionProofs')
+  const local=typed || (current && name.startsWith('DecisionGov.'))
+  const cwd=typed?path.join(base,'dispatch'):local?base:name.startsWith('LeanSVM')?svm:root
   const src=fs.readFileSync(path.join(cwd,f+'.lean'),'utf8')
   const deps=[...src.matchAll(/^(?:public\s+)?import\s+((?:LeanSVM|Percolator|DecisionGov)(?:\.[\w.]+)?)/gm)].map(x=>x[1])
   const out=path.join(cache,f+'.olean')
@@ -31,6 +32,7 @@ if(current) {
   walk('LeanSVM.Compiler.Driver')
   walk('LeanSVM.SBPF.ElfReadback')
   walk('Percolator.GovernanceModule')
+  walk('Percolator.DecisionProofs')
 }
 const moduleName = core ? 'Core' : insurance ? 'Insurance' : 'Incentives'
 const file = core ? 'percolator.so' : moduleName.toLowerCase()+'_module.so'
@@ -84,7 +86,7 @@ async function build(){
     await run(['--run','scripts/emit.lean','dispatch'],base)
     const produced=fs.readFileSync(path.join(output,gov.file))
     const digest=require('node:crypto').createHash('sha256').update(produced).digest('hex')
-    if(digest!=='f207796b25170c64d6abce56cc42653cc1050d746bfae73d02d9ef36440452df')
+    if(digest!=='69a31685886e8609f89f4c1b42d326ddd1347bc0cc6aa2ff5ccef6b5bf85ed95')
       throw Error('Unexpected decision producer: '+digest)
   }
   await run(['--run','scripts/emit-incentives.lean',current?'Dispatch':moduleName],base)

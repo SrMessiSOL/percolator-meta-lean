@@ -166,4 +166,5 @@ jobs:
       - name: Replay all decisions and vetoes against the dispatch pair
         run: |
           python -Bs scripts/fixtures.py --download
+          python -Bs scripts/decision_dsl.py build/dispatch-profile/governance_module.so
           python -Bs scripts/governance.py --dispatch build/dispatch-profile
