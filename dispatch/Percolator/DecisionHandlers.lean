@@ -1,4 +1,6 @@
 import Percolator.DecisionReads
+import Percolator.DecisionTheorems.GuardedRows
+import Percolator.DecisionTheorems.Live
 import Percolator.DecisionProofs
 import LeanSVM.Verify.TransactionHandler
 import LeanSVM.Verify.PromiseHandler
@@ -53,21 +55,25 @@ private theorem executed {α : Type} {len : UInt64} (h : UInt64 → Handler 1 (F
     (size : UInt64) (specs : (h c.slot).specs = decisionSpecs size)
     (target : (h c.slot).targets 0 = receipt)
     (bounds : AgaveTxBounds c ms sg ix)
-    (ran : RanCalling (Handler.entry h getClockSlot Err.invalidAccountData) c ms sg ix gov c' calls) :
+    (ran : GuardedRow (Handler.entry h getClockSlot Err.invalidAccountData) c ms sg ix gov c' calls) :
     ∃ (x : Query.Inputs (Fin count)) (v : α), Saw x c ms sg ix gov ∧
       (∀ p ∈ (h c.slot).specs, p.2.Sat x p.1) ∧ (h c.slot).read.eval x = .ok v ∧
       ((h c.slot).compute v c.slot).eval = .ok () ∧
-      WriteAt gov (x.key receipt) c c' ((h c.slot).fields 0 v c.slot ()) ∧ calls = [] := by
-  obtain ⟨_, _, same, stack, now, _, none, _, _, _, _, _, _, run, rfl, rfl⟩ := ran
-  obtain ⟨enough, v, new, _, saw, sat, read, computed, silent, wrote⟩ :=
-    Handler.ran_no_call h safe bound quiet bounds same stack now none run
-  cases new
-  refine ⟨_, v, saw, sat, read, computed, receiptWrite ?_ saw ?_ ?_, silent⟩
-  · exact TxCommitFrame.slot_size_lt (HandlerContract.canonical bounds gov)
-      (VerifiedHandler.prefixIndex count enough receipt)
-  · rw [specs] at sat
-    exact receiptSat sat
-  · simpa only [List.ofFn_succ, List.ofFn_zero, target] using wrote
+      WriteAt gov (x.key receipt) c c' ((h c.slot).fields 0 v c.slot ()) ∧ calls = [] ∧
+      (ReceiptsLive gov c → ReceiptsLive gov c') := by
+  obtain ⟨x, v, saw, sat, read, computed, small, silent, wrote⟩ :=
+    GuardedRow.no_call h safe bound quiet bounds ran
+  have sat' := sat
+  rw [specs] at sat'
+  rw [target] at wrote
+  have write := receiptWrite (w := (h c.slot).fields 0 v c.slot ()) (small receipt) saw (receiptSat sat') wrote
+  refine ⟨x, v, saw, sat, read, computed, write, silent, ?_⟩
+  intro live k
+  by_cases eq : k = x.key receipt
+  · subst k
+    exact fun _ _ _ => write.live
+  · rw [wrote.others k (by simpa using eq)]
+    exact live k
 
 set_option maxRecDepth 8192
 
@@ -84,31 +90,37 @@ theorem handleRevoke_eq : handleRevoke =
       Err.invalidArgument := funext fun _ => DslEvent.verifiedBody_eq _ _
 
 set_option maxRecDepth 4096 in
-theorem handlerStep (bounds : AgaveTxBounds c ms sg ix) (key : AddressChecked address gov c ms sg ix)
-    (ran : RanCalling (CheckedDispatch.dispatchRows rows Err.invalidInstructionData) c ms sg ix gov c' calls) :
-    Step address (project gov c) (project gov c') ∧ calls = [] := by
+theorem guardedStep (bounds : AgaveTxBounds c ms sg ix) (key : AddressChecked address gov c ms sg ix)
+    (ran : GuardedRow (CheckedDispatch.dispatchRows rows Err.invalidInstructionData) c ms sg ix gov c' calls) :
+    Step address (project gov c) (project gov c') ∧ calls = [] ∧ (ReceiptsLive gov c → ReceiptsLive gov c') := by
   have parameter (op : byteArrayRead ix 0 ≠ VETO)
-      (run : RanCalling handleParameter c ms sg ix gov c' calls) :
-      Step address (project gov c) (project gov c') ∧ calls = [] := by
+      (run : GuardedRow handleParameter c ms sg ix gov c' calls) :
+      Step address (project gov c) (project gov c') ∧ calls = [] ∧ (ReceiptsLive gov c → ReceiptsLive gov c') := by
     rw [handleParameter_eq] at run
-    obtain ⟨_, run⟩ := RanCalling.exactly bounds run
-    obtain ⟨x, d, saw, _, read, ok, f, silent⟩ := executed parameterHandler
+    have run := GuardedRow.inner run
+    obtain ⟨x, d, saw, _, read, ok, f, silent, kept⟩ := executed parameterHandler
       (parameterHandler_safe _) (parameterHandler_bounded _) (fun _ _ _ => rfl) 391 rfl rfl bounds run
-    exact ⟨parameterStep d _ (parameterInput saw read (key op x saw)) ok f, silent⟩
-  obtain ⟨_, handler, member, ran⟩ := RanCalling.row bounds ran
+    exact ⟨parameterStep d _ (parameterInput saw read (key op x saw)) ok f, silent, kept⟩
+  obtain ⟨_, handler, member, ran⟩ := GuardedRow.row bounds ran
   simp only [rows, List.mem_cons, List.not_mem_nil, Prod.mk.injEq, or_false] at member
   rcases member with ⟨op, rfl⟩ | ⟨op, rfl⟩ | ⟨op, rfl⟩ | ⟨_, rfl⟩
   · rw [handleAdd_eq] at ran
-    obtain ⟨_, ran⟩ := RanCalling.exactly bounds ran
-    obtain ⟨x, t, saw, _, read, ok, f, silent⟩ := executed addTargetHandler
+    have ran := GuardedRow.inner ran
+    obtain ⟨x, t, saw, _, read, ok, f, silent, kept⟩ := executed addTargetHandler
       (addTargetHandler_safe _) (addTargetHandler_bounded _) (fun _ _ _ => rfl) 424 rfl rfl bounds ran
-    exact ⟨targetStep t _ (targetInput saw read (key (by rw [op]; decide) x saw)) ok f, silent⟩
+    exact ⟨targetStep t _ (targetInput saw read (key (by rw [op]; decide) x saw)) ok f, silent, kept⟩
   · exact parameter (by rw [op]; decide) ran
   · exact parameter (by rw [op]; decide) ran
   · rw [handleRevoke_eq] at ran
-    obtain ⟨_, ran⟩ := RanCalling.exactly bounds ran
-    obtain ⟨_, v, saw, sat, read, ok, f, silent⟩ := executed revokeHandler
+    have ran := GuardedRow.inner ran
+    obtain ⟨_, v, saw, sat, read, ok, f, silent, kept⟩ := executed revokeHandler
       (revokeHandler_safe _) (revokeHandler_bounded _) (fun _ _ _ => rfl) 391 rfl rfl bounds ran
-    exact ⟨vetoStep address v _ (vetoInput saw sat read f.size) ok f, silent⟩
+    exact ⟨vetoStep address v _ (vetoInput saw sat read f.size) ok f, silent, kept⟩
+
+theorem handlerStep (bounds : AgaveTxBounds c ms sg ix) (key : AddressChecked address gov c ms sg ix)
+    (ran : RanCalling (CheckedDispatch.dispatchRows rows Err.invalidInstructionData) c ms sg ix gov c' calls) :
+    Step address (project gov c) (project gov c') ∧ calls = [] := by
+  have result := guardedStep bounds key (GuardedRow.of_fresh bounds ran)
+  exact ⟨result.1, result.2.1⟩
 
 end DecisionGov.History

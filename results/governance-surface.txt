@@ -11,32 +11,41 @@ Excludes upstream Lean, LeanSVM, Percolator layout and generated consumer contra
    17  dispatch/Percolator/DecisionAudit/Addresses.lean
    37  dispatch/Percolator/DecisionAudit/Authentication.lean
    15  dispatch/Percolator/DecisionAudit/Entry.lean
+   16  dispatch/Percolator/DecisionAudit/History.lean
    84  dispatch/Percolator/DecisionAudit/Publish.lean
    22  dispatch/Percolator/DecisionAudit/Receipt.lean
-   30  dispatch/Percolator/DecisionAudit/Reservation.lean
+   32  dispatch/Percolator/DecisionAudit/Reservation.lean
    20  dispatch/Percolator/DecisionAudit/Veto.lean
-  280  Promises
+  298  Promises
 
-  663  Implementation and decision promises
+  681  Implementation and decision promises
 
    59  dispatch/Percolator/DecisionBridge.lean
   112  dispatch/Percolator/DecisionEffects.lean
-  114  dispatch/Percolator/DecisionHandlers.lean
+  126  dispatch/Percolator/DecisionHandlers.lean
   175  dispatch/Percolator/DecisionHistory.lean
    34  dispatch/Percolator/DecisionProofs.lean
    89  dispatch/Percolator/DecisionReads.lean
    76  dispatch/Percolator/DecisionTrace.lean
    63  dispatch/Percolator/DecisionWrites.lean
-  722  Existing history model, handler lemmas and proofs, counted separately
+  734  Existing history model, handler lemmas and proofs, counted separately
 
    58  dispatch/Percolator/DecisionTheorems/Actions.lean
-   35  dispatch/Percolator/DecisionTheorems/All.lean
+   38  dispatch/Percolator/DecisionTheorems/All.lean
   321  dispatch/Percolator/DecisionTheorems/Authentication.lean
   112  dispatch/Percolator/DecisionTheorems/Calls.lean
-   66  dispatch/Percolator/DecisionTheorems/Entry.lean
+  108  dispatch/Percolator/DecisionTheorems/CanonicalHistory.lean
+  119  dispatch/Percolator/DecisionTheorems/DispatchHistory.lean
+   75  dispatch/Percolator/DecisionTheorems/Entry.lean
+   57  dispatch/Percolator/DecisionTheorems/EntryAttempt.lean
   127  dispatch/Percolator/DecisionTheorems/Examples.lean
+  130  dispatch/Percolator/DecisionTheorems/GuardedRows.lean
+   25  dispatch/Percolator/DecisionTheorems/Live.lean
+  133  dispatch/Percolator/DecisionTheorems/OtherHistory.lean
   167  dispatch/Percolator/DecisionTheorems/Publish.lean
   171  dispatch/Percolator/DecisionTheorems/Receipt.lean
-  253  dispatch/Percolator/DecisionTheorems/Reservation.lean
+  254  dispatch/Percolator/DecisionTheorems/Reservation.lean
+   77  dispatch/Percolator/DecisionTheorems/ReserveHistory.lean
+   50  dispatch/Percolator/DecisionTheorems/StackValid.lean
    39  dispatch/Percolator/DecisionTheorems/Veto.lean
- 1349  Decision proofs, witnesses and axiom gate, counted separately
+ 2061  Decision proofs, witnesses and axiom gate, counted separately

@@ -7,7 +7,8 @@ namespace DecisionGov.Promises
 open LeanSVM LeanSVM.Verify LeanSVM.Verify.DslCreateRecord Percolator.GovernanceModule
 
 /-- A reservation can only call System. At instruction commit the payer covers just the
-    missing rent of a blank 144-byte receipt. Every other account reads as before.
+    missing rent of a blank 144-byte receipt. When charged, the payer has no data.
+    Every other account reads as before.
     The target must be the canonical address of the DAO and proposal number in the instruction. -/
 def Reservation : Prop := ∀ op, ∀ d : Attempt dispatch op 3, d.metas.length = 3 → d.ok →
   let payer := (d.metas[0]'(by have := d.enough; omega)).key
@@ -25,6 +26,7 @@ def Reservation : Prop := ∀ op, ∀ d : Attempt dispatch op 3, d.metas.length 
   ∃ rent : UInt64, rent.toNat = rentExemptMinBalance d.c.rent 144 ∧ 0 < rent.toNat ∧
     topUp old.lamports rent ≤ (d.c.acctOrEmpty payer).lamports ∧
     old.lamports.toNat + (topUp old.lamports rent).toNat < 2 ^ 64 ∧
+    (topUp old.lamports rent ≠ 0 → (d.c.acctOrEmpty payer).data.size = 0) ∧
     d.committed.acctOrEmpty = createRecordEffect d.c d.pid payer target rent 144 []
 
 end DecisionGov.Promises

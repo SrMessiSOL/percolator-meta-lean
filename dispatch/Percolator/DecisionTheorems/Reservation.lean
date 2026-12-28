@@ -246,7 +246,8 @@ theorem reservationEffect (bound : ReceiptBound) : Reservation := by
   dsimp only
   unfold Attempt.calls Attempt.committed
   rw [result]
-  refine ⟨nz, small, address, signed, keys.2.2.2, keys.1, was.1, was.2, ?_, rent, minimum, pos, paid, noOverflow, effect⟩
+  refine ⟨nz, small, address, signed, keys.2.2.2, keys.1, was.1, was.2, ?_, rent, minimum, pos,
+    paid, noOverflow, all.2.2.2.2.2.2.2.1, effect⟩
   intro call member
   exact (calls call member).resolve_left (by simp [quiet])
 

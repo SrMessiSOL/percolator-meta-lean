@@ -33,9 +33,11 @@ private theorem reservation {op : UInt8} (d : Attempt dispatch op 0)
   · rw [← UInt64.toNat_ofNat_of_lt' small, beq_iff_eq.mp len]
     rfl
 
-theorem requiresAuthentication : RequiresAuthentication := by
-  intro op d ok
-  obtain ⟨post, ran, accepted⟩ := ok
+theorem route {op : UInt8} (d : Attempt dispatch op 0) {post : SvmState}
+    (ran : dispatch ACC_MEM_LO d.start = .ok () post) :
+    (d.metas.length = 3 ∧ op = 4 ∧ d.ix.size = 41) ∨
+    (d.metas.length ≠ 3 ∧ ∃ checked, authenticate ACC_MEM_LO d.start = .ok () checked ∧
+      decisions ACC_MEM_LO checked = .ok () post) := by
   have same : d.start.mem = (serializeTx d.c d.metas d.sg d.ix d.pid).mem := rfl
   have valid := validSerializedInput_of_mem_eq same
     (serializeTx_valid_input_of_bounds d.c d.metas d.sg d.ix d.pid d.fits)
@@ -60,7 +62,14 @@ theorem requiresAuthentication : RequiresAuthentication := by
   split at ran
   · rename_i a checked auth
     cases a
-    exact ⟨checked, post, auth, ran, accepted⟩
+    exact ⟨checked, auth, ran⟩
   · cases ran
+
+theorem requiresAuthentication : RequiresAuthentication := by
+  intro op d ok
+  obtain ⟨post, ran, accepted⟩ := ok
+  rcases route d ran with reserve | ⟨other, checked, auth, run⟩
+  · exact .inl reserve
+  · exact .inr ⟨other, checked, post, auth, run, accepted⟩
 
 end DecisionGov.Promises

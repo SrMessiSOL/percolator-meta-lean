@@ -25,7 +25,7 @@ The [aggregate check](dispatch/Percolator/DecisionTheorems/All.lean) rejects dep
 
 ## What Lean proves about proposal history
 
-The [consumer contract](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Incentives/Proofs/TargetOnce.lean#L22-L50) is `Percolator.Incentives.GovernanceKeeps`. [The adapter theorem](dispatch/Percolator/DecisionTrace.lean) establishes it for any two ordered points in a finite trace starting with no live proposal under the program ID. The trace includes successful executions of the adapter's opcode table, fresh reservations and calls that leave the proposal view unchanged.
+The [consumer contract](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Incentives/Proofs/TargetOnce.lean#L22-L50) is `Percolator.Incentives.GovernanceKeeps`. The [history promise](dispatch/Percolator/DecisionAudit/History.lean) quantifies over every state reached by `Percolator.GovernanceModule.dispatch` and every later state along a Lean-SVM `HistoryPath`. The starting chain must satisfy `StartsNew` and the program ID must differ from System. A history can include interleaved instructions by other programs, account cleanup and time passing. The two points can even fall within the same transaction.
 
 | Consumer rule | Result |
 |---|---|
@@ -34,12 +34,12 @@ The [consumer contract](https://github.com/aeyakovenko/percolator-lean/blob/26b0
 
 ## From an instruction to a history step
 
-The [execution proof](dispatch/Percolator/DecisionHandlers.lean) follows the [upstream governance proof](https://github.com/aeyakovenko/percolator-lean/blob/26b0e06d26e6dd5a732229a7dab22d486603645c/Percolator/Governance/Proofs/Propose.lean). It starts from `RanCalling` on the production `rows` table. All four opcodes use one shared execution lemma. Weight and rate share a handler.
+[dispatchGovernanceKeeps](dispatch/Percolator/DecisionTheorems/DispatchHistory.lean) proves the promise directly. For each successful instruction of the deployed program, [the entry proof](dispatch/Percolator/DecisionTheorems/EntryAttempt.lean) derives an `Attempt` from the runtime step. The reservation route preserves the proposal set. On the decision route, the proof carries the actual stack left by authentication through [the row selector](dispatch/Percolator/DecisionTheorems/GuardedRows.lean) and [all four handlers](dispatch/Percolator/DecisionHandlers.lean). Weight and rate share one handler.
 
 | Lean-SVM operation | What the proof derives |
 |---|---|
-| `RanCalling.row`, `DslEvent.verifiedBody_eq` | Which handler ran and how its unrolled body relates to the DSL declaration. |
-| `dsl_safe`, `dsl_bounded`, `Handler.ran_no_call` | The accounts seen, satisfied specs, successful query and computation, committed writes and absence of CPI within the handler. |
+| `GuardedRow.row`, `DslEvent.verifiedBody_eq` | Which handler ran after authentication and how its unrolled body relates to the DSL declaration. |
+| `dsl_safe`, `dsl_bounded`, `Handler.ran_parsed` | The accounts seen, satisfied specs, successful query and computation, committed writes and absence of CPI within the handler. |
 | [`dsl_unpack`](dispatch/Percolator/DecisionReads.lean) | The DAO, number and prior receipt fields used by the decision come from the accounts observed before the update. |
 | `Saw.account`, `Wrote.written`, `Wrote.others` | The receipt is live, program-owned and 144 bytes long. Other accounts retain their contents. |
 | [Typed record and subword lemmas](dispatch/Percolator/DecisionWrites.lean) | Publication decodes as a complete proposal. Veto changes only the status byte, including when the padding byte is nonzero. |
@@ -50,11 +50,13 @@ The [build](scripts/incentives.cjs) verifies the pinned source and the extracted
 
 ## Runtime boundary
 
-The handler case requires `AgaveTxBounds` and a successful execution of `CheckedDispatch.dispatchRows` in Lean-SVM's transaction model. For publications, `AddressChecked` requires that the receipt key match the address derived from the DAO and number in the raw market data. A veto uses an existing live receipt and needs no new address premise.
+The [canonical address proof](dispatch/Percolator/DecisionTheorems/CanonicalHistory.lean) derives the receipt address for publication from the DAO and proposal number in the serialized accounts. The [stack proof](dispatch/Percolator/DecisionTheorems/StackValid.lean) preserves the transaction input through authentication. The handler reads the state the guard actually returned. A veto uses an existing live receipt.
+
+The [external instruction proof](dispatch/Percolator/DecisionTheorems/OtherHistory.lean) tracks a balance invariant. Every adapter-owned account with a proposal header and the right length has lamports. Consequently an external credit cannot bring back a hidden proposal. Account cleanup removes only empty accounts. Failed instructions are absent from successful histories. The separate `after_step` result also covers refused attempts, which preserve the proposal view.
 
 ### What a successful reservation guarantees
 
-[Reservation](dispatch/Percolator/DecisionAudit/Reservation.lean) starts at the three-account `dispatch` entry. It covers any successful reservation in the lean-svm transaction model. The sponsor must sign, the destination must be a different, empty System account and all inner calls must go to System. The reservation charges only the rent shortfall calculated from the modeled rent sysvar, including when the address was prefunded. At instruction commit the adapter owns a blank 144-byte receipt. All other accounts except the payer retain their contents.
+[Reservation](dispatch/Percolator/DecisionAudit/Reservation.lean) starts at the three-account `dispatch` entry. It covers any successful reservation in the lean-svm transaction model. The sponsor must sign, the destination must be a different, empty System account and all inner calls must go to System. The reservation charges only the rent shortfall calculated from the modeled rent sysvar, including when the address was prefunded. When the payer contributes lamports, the payer account must have empty data. At instruction commit the adapter owns a blank 144-byte receipt. All other accounts except the payer retain their contents.
 
 The [receipt check](dispatch/Percolator/DecisionAudit/Receipt.lean) derives the address from the tag `gvrp`, the DAO and the eight little-endian bytes of a proposal number in 1 through 4,294,967,295. The [proof](dispatch/Percolator/DecisionTheorems/Receipt.lean) decodes the actual seed table and applies the runtime's canonical address specification. The [reservation proof](dispatch/Percolator/DecisionTheorems/Reservation.lean) discharges the buffer and input bounds using the serialized transaction, then applies the lean-svm record creation theorem. These are necessary conditions and effects of success. We have not proved that every valid reservation succeeds.
 
@@ -66,7 +68,7 @@ The [entry proof](dispatch/Percolator/DecisionTheorems/Entry.lean) connects the 
 
 ### Remaining scope
 
-The history argument still uses the `AddressChecked` predicate and models reservations as transitions. It assumes failed and unrelated calls preserve the proposal view. Connecting the handler after authentication to the proof on a freshly serialized call requires a further equivalence proof. The [shared address check](dispatch/Percolator/DecisionAudit/Addresses.lean) compares the original key with the runtime's canonical address for the bytes decoded from its seed descriptors and saves the corresponding bump. Testing still covers the mapping from each of the six external MetaDAO and Squads seed tables to its intended fields. We rely on the lean-svm semantics for System and PDA operations. The [compiler report](results/governance-certification.txt) separates ELF refinement from the open read-bounds check. The runtime proofs do not certify Agave, the external programs or the economics of the markets.
+The [inner trace proof](dispatch/Percolator/DecisionTrace.lean) remains a regression check. The deployed history theorem derives its own address and account preservation facts from the entrypoint. The [shared address check](dispatch/Percolator/DecisionAudit/Addresses.lean) compares the original key with the runtime's canonical address for the bytes decoded from its seed descriptors and saves the corresponding bump. Testing still covers the mapping from each of the six external MetaDAO and Squads seed tables to its intended fields. We rely on the lean-svm semantics for System and PDA operations. The [compiler report](results/governance-certification.txt) separates ELF refinement from the open read-bounds check. The runtime proofs do not certify Agave, the external programs or the economics of the markets.
 
 Use a fresh program ID or separately establish that its existing records satisfy the initial invariant. No migration of old receipts is provided.
 

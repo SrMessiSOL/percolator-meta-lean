@@ -5,6 +5,7 @@ import Percolator.DecisionTheorems.Authentication
 import Percolator.DecisionTheorems.Receipt
 import Percolator.DecisionTheorems.Reservation
 import Percolator.DecisionTrace
+import Percolator.DecisionTheorems.DispatchHistory
 
 namespace DecisionGov.Promises
 
@@ -28,7 +29,9 @@ run_cmd do
       ``DecisionGov.Promises.canonicalCheck,
       ``DecisionGov.Promises.receiptBound,
       ``DecisionGov.Promises.reservation_keeps_promises,
-      ``DecisionGov.History.adapterGovernanceKeeps] do
+      ``DecisionGov.History.adapterGovernanceKeeps,
+      ``DecisionGov.History.after_step,
+      ``DecisionGov.History.dispatchGovernanceKeeps] do
     for ax in (← Lean.collectAxioms thm) do
       unless #[``propext, ``Classical.choice, ``Quot.sound].contains ax do
         throwError "Unexpected axiom {ax} in {thm}"
