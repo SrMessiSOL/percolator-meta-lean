@@ -104,6 +104,40 @@ deposit to the example decision-market floor. The [first-deposit model](Decision
 excludes insurance principal, encumbered funds, unrealized surplus and pledges.
 The election imposes no universal liquidity threshold on a perpetuals market.
 
+### DAO-owned liquidity for new Genesis markets
+
+The winning Genesis proposal sets the COIN contribution, the liquidity
+target and what to do if funding falls short. The DAO owns the LP position
+from inception. Existing MetaDAO configurations keep their own governance.
+
+The market first covers its obligations and the funding required by its
+insurance pool. Only newly settled, spendable surplus can fund the quote
+side. Insurance principal stays in the pool. When the accounting input
+already reports net surplus, these costs have already been deducted.
+
+The [Lean model](DecisionGov/Strategy.lean) calls this split `allocateNetSurplus`.
+Until the target is met, all net surplus goes toward the remaining gap.
+If a receipt exceeds that gap, only the amount needed to finish funding goes
+to the LP. Futarchy decides how to use the remainder and subsequent surplus.
+The [custody program](GENESIS_LP.md) enables payments only after it observes
+both voted amounts in the decision market. Having enough funds in the
+treasury leaves the DAO in the funding phase. Each payment needs its own
+approved order after the handoff.
+
+For later decisions Genesis also elects a minimum percentage of COIN supply
+by choosing a book with an immutable threshold. The DAO funds one proposal
+at a time with the actual pair returned by Hermit. Participants can combine
+COIN in the same support campaign. Their COIN stays separate from the LP
+and is locked from the successful launch until resolution. The
+[accounting adapter](GENESIS_LP.md#net-settlement-from-percolator-core)
+claims only the net amount signed by Core's reward recipient. No automatic
+liability or insurance calculation is inferred from the fee counter.
+
+This is the funding policy for the new DAO design. The signed
+[Hermit replay](INTEGRATION.md#a-genesis-dao-with-a-native-decision-market)
+uses example balances and test keys. Its reserve amounts are illustrative.
+The new program has a separate build profile. The replay does not exercise it.
+
 ## Voluntary liquidity with the original COIN mint
 
 The [linked LiteSVM test](scripts/genesis_handoff.py) uses the same bank,

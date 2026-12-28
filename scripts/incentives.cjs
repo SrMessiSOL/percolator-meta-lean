@@ -2,10 +2,13 @@
 const fs=require('node:fs'),path=require('node:path')
 const {spawn,execFileSync}=require('node:child_process')
 const base=path.resolve(__dirname,'..')
-const current=process.argv.includes('--dispatch')
+const dispatch=process.argv.includes('--dispatch')
+const genesisLP=process.argv.includes('--genesis-lp')
+const current=dispatch || genesisLP
 const cache=path.join(base,'build',current?'dispatch-cache':'test')
-const root=path.resolve(process.argv[2]||path.join(base,'..','upstream'))
-const svm=path.resolve(process.argv[3]||path.join(base,'..','lean-svm'))
+const [rootArg,svmArg]=process.argv.slice(2).filter(arg=>!genesisLP || !arg.startsWith('--'))
+const root=path.resolve(rootArg||path.join(base,'..',genesisLP?'percolator-dispatch':'upstream'))
+const svm=path.resolve(svmArg||path.join(base,'..',genesisLP?'svm-dispatch':'lean-svm'))
 const check=(cwd,ref)=>{
   const git=(args)=>execFileSync('git',['-c','safe.directory='+cwd.replaceAll('\\','/'),...args],{cwd,encoding:'utf8'}).trim()
   if(git(['rev-parse','HEAD'])!==ref||git(['status','--porcelain','--untracked-files=no']))throw Error('wrong pin or changes: '+cwd)
@@ -46,12 +49,16 @@ function walk(name){
 }
 const insurance = process.argv.includes('--insurance')
 const core = process.argv.includes('--core')
-if (Number(insurance)+Number(core)+Number(current)>1) throw Error('Build one profile at a time')
-if(current) {
+if ([insurance,core,dispatch,genesisLP].filter(Boolean).length>1) throw Error('Build one profile at a time')
+if(dispatch) {
   contract()
   walk('LeanSVM.Compiler.Driver')
+}
+if(current) {
   walk('LeanSVM.Compiler.CertifyDriver')
   walk('LeanSVM.Compiler.DataLenBoundsCertify')
+}
+if(dispatch) {
   walk('Percolator.GovernanceModule')
   walk('Percolator.DecisionProofs')
   walk('Percolator.DecisionTrace')
@@ -66,7 +73,10 @@ if(current) {
 }
 const moduleName = core ? 'Core' : insurance ? 'Insurance' : 'Incentives'
 const file = core ? 'percolator.so' : moduleName.toLowerCase()+'_module.so'
-walk(core ? 'Percolator.Core.Program' : 'Percolator.' + moduleName + 'Module')
+if (genesisLP) {
+  walk('DecisionGov.GenesisLP')
+  walk('DecisionGov.GenesisLPCore')
+} else walk(core ? 'Percolator.Core.Program' : 'Percolator.' + moduleName + 'Module')
 if (insurance) {
   walk('LeanSVM.Verify.DispatchRows')
   for (const name of ['Deposit','PotPayout','InitDex','CreateMarket']) walk('Percolator.Core.Impl.'+name)
@@ -107,9 +117,14 @@ async function build(){
     await Promise.race(jobs)
   }
   if (process.argv.includes('--modules-only')) return
+  const output=current?path.join(base,'build','dispatch-profile'):path.join(base,'build')
+  if (genesisLP) {
+    fs.mkdirSync(output,{recursive:true})
+    await run(['-DwarningAsError=true','--run','scripts/certify.lean','genesis-lp','--certify'],base)
+    return run(['-DwarningAsError=true','--run','scripts/certify.lean','genesis-lp-core','--certify'],base)
+  }
   const manifest=JSON.parse(fs.readFileSync(path.join(root,'programs.json'),'utf8'))
   const entry=manifest.find(x=>x.file===file)
-  const output=current?path.join(base,'build','dispatch-profile'):path.join(base,'build')
   if(current) {
     const gov=manifest.find(x=>x.file==='governance_module.so')
     if(gov.entry!=='Percolator.GovernanceModule.dispatch'||entry.entry!=='Percolator.Incentives.entry')

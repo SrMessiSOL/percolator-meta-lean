@@ -45,7 +45,7 @@ python -Bs scripts/genesis_futarchy.py ../percolator-futarchy/build/futarchy_gov
 
 The engine accepts conditional liquidity directly. This example creates no spot pool or ICO. Depth, pricing and trading demand are assumptions. Trading changes the treasury's holdings. A fresh decision needs its own funding.
 
-**Trust boundary.** The treasury and collector use separate disposable keys. Mode 2 records the intended treasury. Enforcing DAO custody through a program signer and binding the reserve policy to that signer remain open work. The Lean proofs cover the off-chain lot calculation and when it must wait. They do not attest to balances, identify liabilities or certify the external engine. This experiment covers SetRate only, with a separate reward mint. It does not exercise a TWAP handoff.
+**Trust boundary.** The treasury and collector use separate disposable keys. Mode 2 records the intended treasury. The separate [Genesis LP custody program](GENESIS_LP.md) uses a PDA and receives only net settlements. This replay still uses disposable signers. The Lean proofs cover the off-chain lot calculation and when it must wait. They do not attest to balances, identify liabilities or certify the external engine. This experiment covers SetRate only, with a separate reward mint. It does not exercise a TWAP handoff.
 
 ### Governance boundaries
 

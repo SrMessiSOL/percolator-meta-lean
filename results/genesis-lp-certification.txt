@@ -1,0 +1,48 @@
+Genesis LP and Core adapter | local build | Lean 4.36.0
+percolator-lean 26b0e06d26e6dd5a732229a7dab22d486603645c
+lean-svm dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5
+Hermit ABI 3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542
+
+Build profile     node scripts/incentives.cjs ../percolator-dispatch ../svm-dispatch --genesis-lp
+Local build       Modules compiled individually with -DwarningAsError=true into build/dispatch-cache.
+The strict compiler compares shipped bytes with the certified pre-peephole ELF.
+The separate read-bounds checker does not certify all reads in these programs.
+These logs do not establish economic correctness, signature provenance in a deployed
+market, the correctness of the external programs or successful transaction execution.
+No runtime tests or deployments were performed for this profile.
+
+lean -DwarningAsError=true --run scripts/certify.lean genesis-lp-core --certify
+genesis_lp_core.so SHA-256 253b4ffb5a76d01491a37348cf281dccc2a2a80cfd886c2fdbfbc1a2a15afd14
+
+[lean-svm] Compiled DecisionGov.GenesisLPCore.dispatch (sBPF v3)
+  instructions : 1463 (helpers: 7)
+  .text size   : 11704 bytes
+  .rodata size : 0 bytes
+  stack frame  : 296 bytes (spills: 54)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 12040 bytes
+  ELF verify   : PASSED (sBPF v3 headers, load segments, and .text roundtrip)
+  translation  : CERTIFIED (lowering certificate accepted)
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 22 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 12040 B, 0 unverified peephole rewrites)
+  read-bounds  : NOT CERTIFIED (checkDataLenBounds found no certificate)
+  output       : build/dispatch-profile\genesis_lp_core.so
+
+lean -DwarningAsError=true --run scripts/certify.lean genesis-lp --certify
+genesis_lp.so SHA-256 40eaf079ff2d2242e31f021951adf8af0f41200fa12a44b5a1fccf358a927073
+
+[lean-svm] Compiled DecisionGov.GenesisLP.dispatch (sBPF v3)
+  instructions : 9013 (helpers: 26)
+  .text size   : 72104 bytes
+  .rodata size : 0 bytes
+  stack frame  : 344 bytes (spills: 327)
+  heap alloc   : 0 bytes (zero-allocation)
+  ELF .so size : 72440 bytes
+  ELF verify   : PASSED (sBPF v3 headers, load segments, and .text roundtrip)
+  translation  : CERTIFIED (lowering certificate accepted)
+  lower cert   : CERTIFIED (certifyLoweredProg = true)
+  opt cert     : CERTIFIED (validateOptProgram = true, 139 verified pass steps)
+  refinement   : CERTIFIED (validateProgramRefinement = true, shipped ELF = certified pre-peephole ELF = 72440 B, 0 unverified peephole rewrites)
+  read-bounds  : NOT CERTIFIED (checkDataLenBounds found no certificate)
+  output       : build/dispatch-profile\genesis_lp.so

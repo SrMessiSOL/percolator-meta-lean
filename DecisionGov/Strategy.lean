@@ -156,6 +156,20 @@ def allowed (s : State) (r : Receipt) : Bool :=
 
 def quote (s : State) := s.voluntary + s.surplus
 
+/-- Quote amounts in the same raw units as the elected liquidity target. -/
+structure SurplusAllocation where
+  liquidity : Nat
+  pendingFutarchy : Nat
+
+/-- New DAO funding policy. The caller supplies a fresh settlement net of
+    market obligations and insurance requirements. The gap excludes quote
+    already committed to liquidity. Once Genesis hands control to futarchy
+    the gap is zero, regardless of later changes to the LP reserves.
+    This calculation does not move tokens or authorize spending. -/
+def allocateNetSurplus (remainingQuote netSurplus : Nat) : SurplusAllocation :=
+  let liquidity := min remainingQuote netSurplus
+  { liquidity, pendingFutarchy := netSurplus - liquidity }
+
 /-- A receipt has one identity across all sources. A private LP cannot take
     protocol surplus. The identity denotes a transfer, not a balance snapshot. -/
 def credit (s : State) (now : Nat) (r : Receipt) : Option State :=
