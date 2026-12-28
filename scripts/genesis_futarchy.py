@@ -12,8 +12,8 @@ from solders.token.associated import get_associated_token_address as ata
 from solders.transaction import Transaction
 from solders.transaction_metadata import FailedTransactionMetadata
 
-from bridge import (INC, SYS, TOKEN, Instruction, Keypair, Pubkey, a, addr, check,
-                    create, send, set_time, setup_inc)
+from bridge import (ASSETS, INC, SYS, TOKEN, Instruction, Keypair, Pubkey, a, addr, check,
+                    create, read, send, set_time, setup_inc)
 from compare_futarchy import FUTARCHY_SHA256, HURDLE, PERIOD, RATE
 from distribution_spl import parse_trace
 from escrow_trace import PRINCIPAL, U
@@ -133,6 +133,21 @@ def decide(vm, payer, gov, realm, prop, market, cfg, trader, quote, qv, buy):
     return pos
 
 
+def check_epochs(vm, payer, cfg, approved):
+    """A 300 bps target should receive 3% of the effective mint budget."""
+    start = word(vm, cfg, 136)
+    target = addr(INC, b'inct', cfg, ASSETS[0])
+    for epoch, cap in [(1, 300), (2, 240 if approved else 300)]:
+        set_time(vm, start + epoch*100, vm.get_clock().unix_timestamp + 100)
+        pool = addr(INC, b'incp', target, pack('<Q', epoch))
+        ix = Instruction(INC, pack('<BQ', 1, epoch),
+                         [a(cfg, 'w'), a(target, 'w'), a(pool, 'w'), a(payer.pubkey(), 'sw'), a(SYS)])
+        send(vm, payer, ix, 'OpenPool', verbose=False)
+        data = read(vm, pool, b'INCP', 104)
+        check(unpack_from('<QQ', data, 40) == (epoch, cap), 'wrong epoch cap')
+        check(data[8:40] == bytes(cfg) and data[72:] == bytes(target), 'wrong pool binding')
+
+
 def scenario(elf, binaries, due, buy):
     collector, trader = Keypair(), Keypair()
     supply, amounts, _ = parse_trace((ROOT/'results/genesis-trace.json').read_text(encoding='utf-8-sig'))
@@ -209,11 +224,12 @@ def scenario(elf, binaries, due, buy):
     check(sum(amount(vm, k) for k in (fees, lp_quote, trader_quote)) == paid + TRADER, 'quote mismatch')
     check(amount(vm, fees) == due + RETAIN and initial == [vm.get_account(k) for k in protected],
           'reserve, insurance, voter or mint changed')
+    check_epochs(vm, payer, config.pubkey(), bool(buy))
     with redirect_stdout(StringIO()):
         g.redeem(votes, 0)
     print(f'PASS  Atomic launch {size} bytes, failed last deposit rolled back. Seed 100,000 COIN + 10,000 quote.')
-    print('PASS  ' + ('Buy PASS, rate 8000 bps pending at epoch 2, replay refused.' if buy else
-                      'Equal prices, FAIL, rate unchanged, entire seed returned.'))
+    print('PASS  ' + ('Buy PASS, rate 8000 bps at epoch 2, replay refused. Target caps 300 then 240.' if buy else
+                      'Equal prices, FAIL, entire seed returned. Target caps 300 then 300.'))
     print(f'PASS  Treasury LP redemption in atoms {returned}. Empty vaults, both assets conserved, insurance unchanged.')
 
 

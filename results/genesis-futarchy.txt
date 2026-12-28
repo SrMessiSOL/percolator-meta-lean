@@ -4,9 +4,9 @@ PASS  65/35 Genesis vote. 150,000 COIN claimed by treasury. 12,000 fees paid by 
 PASS  9,999.999999 net quote below floor. No decision proposal, transfer or market.
 PASS  65/35 Genesis vote. 150,000 COIN claimed by treasury. 12,000 fees paid by its insured market.
 PASS  Atomic launch 951 bytes, failed last deposit rolled back. Seed 100,000 COIN + 10,000 quote.
-PASS  Equal prices, FAIL, rate unchanged, entire seed returned.
+PASS  Equal prices, FAIL, entire seed returned. Target caps 300 then 300.
 PASS  Treasury LP redemption in atoms (100000000000, 10000000000). Empty vaults, both assets conserved, insurance unchanged.
 PASS  65/35 Genesis vote. 150,000 COIN claimed by treasury. 12,000 fees paid by its insured market.
 PASS  Atomic launch 951 bytes, failed last deposit rolled back. Seed 100,000 COIN + 10,000 quote.
-PASS  Buy PASS, rate 8000 bps pending at epoch 2, replay refused.
+PASS  Buy PASS, rate 8000 bps at epoch 2, replay refused. Target caps 300 then 240.
 PASS  Treasury LP redemption in atoms (71428571429, 14000000000). Empty vaults, both assets conserved, insurance unchanged.
