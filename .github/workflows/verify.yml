@@ -187,3 +187,12 @@ jobs:
           python -Bs scripts/decision_dsl.py build/dispatch-profile/governance_module.so
           python -Bs scripts/governance.py --dispatch build/dispatch-profile
           python -Bs scripts/governance_scope.py build/dispatch-profile
+      - name: Verify both governance routes and fund a decision market from Genesis
+        shell: bash
+        run: |
+          curl --fail --location --retry 3 --output build/futarchy_gov.so \
+            https://raw.githubusercontent.com/socialitehermit/percolator-futarchy/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/build/futarchy_gov.so
+          echo 'd7cc78788c318fca32cfe70ef3434edc3fc12f055f5cf94e8c6c2531f8981e75  build/futarchy_gov.so' | sha256sum --check
+          python -Bs scripts/compare_futarchy.py build/futarchy_gov.so
+          python -Bs scripts/genesis_futarchy.py build/futarchy_gov.so | tee build/genesis-futarchy.txt
+          diff -u results/genesis-futarchy.txt build/genesis-futarchy.txt

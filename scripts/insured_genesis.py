@@ -21,12 +21,14 @@ class InsuredGenesis(Escrow):
     config_size = 384
     ballot_size = 160
 
-    def __init__(self, supply, amounts, delay=0):
+    def __init__(self, supply, amounts, delay=0, *, fee_bps=0, reward_recipient=None):
+        self.fee_bps, self.reward_recipient = fee_bps, reward_recipient
         self.delay = delay
         super().__init__(supply, amounts)
 
     def setup_data(self):
-        self.bank = setup(self.vm, self.payer, self.quote, cooldown=0, delay=self.delay)
+        self.bank = setup(self.vm, self.payer, self.quote, cooldown=0, delay=self.delay,
+                          fee_bps=self.fee_bps, reward_recipient=self.reward_recipient)
         self.ins, self.core, self.pool, self.dex, self.market, self.core_vault = self.bank
         self.receipts = {}
         self.binding = b"".join(map(bytes, (self.ins, self.core, self.pool, self.market)))
@@ -79,8 +81,8 @@ class InsuredGenesis(Escrow):
             check(f"Program {self.core} invoke [3]" in logs and f"Program {TOKEN} invoke [4]" in logs,
                   "missing nested Insurance, Core and SPL Token execution")
 
-    def election(self, loss):
-        primary = self.propose(self.amounts, True)
+    def election(self, loss, *, during=None, treasury_lp=False):
+        primary = self.propose(self.amounts, not treasury_lp, treasury_lp=treasury_lp)
         other = self.propose({1: 500_000 * U, 2: 400_000 * U, 3: 100_000 * U}, False)
         votes = list(zip(self.voters, PRINCIPAL, (primary, primary, other), strict=True))
         check(self.pool_state() == (0, 0, 0), "expected fresh, empty pool")
@@ -114,6 +116,9 @@ class InsuredGenesis(Escrow):
         self.insured(first, pack("<BQ", 13, 1), "reject redemption with active vote", refuse=True)
         for plan, weight in ((primary, 65_000 * U), (other, 35_000 * U)):
             check(word(self.vm.get_account(plan).data, 96) == weight, "wrong nominal plan support")
+        if during is not None:
+            during()
+            check(START <= self.vm.get_clock().slot < START + DELAY, "activity outside Genesis")
         if loss:
             simulate_loss(self.vm, self.bank, loss)
         check(self.pool_state() == (nominal, nominal - loss, loss), "incorrect insurance balance")

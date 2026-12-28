@@ -30,7 +30,7 @@ def word(vm, key, offset):
     return unpack_from("<Q", vm.get_account(key).data, offset)[0]
 
 
-def setup(vm, payer, quote, cooldown=0, delay=0, *, reduced=False):
+def setup(vm, payer, quote, cooldown=0, delay=0, *, reduced=False, fee_bps=0, reward_recipient=None):
     """Install two programs in an existing LiteSVM and initialize an empty insurance pool."""
     for value in (cooldown, delay):
         check(type(value) is int and 0 <= value <= 1_512_000, "invalid wait in slots")
@@ -54,8 +54,8 @@ def setup(vm, payer, quote, cooldown=0, delay=0, *, reduced=False):
 
     create(vm, payer, market_key, 456, core)
     admin = payer.pubkey()
-    terms = pack("<B10Q", 2, 1000, 500, 50, 0, 75, 1_000_000 * UNIT, 50, 1, 0, 10_000)
-    terms += bytes(admin) + bytes(pool) + bytes(32) + bytes(admin)
+    terms = pack("<B10Q", 2, 1000, 500, 50, fee_bps, 75, 1_000_000 * UNIT, 50, 1, 0, 10_000)
+    terms += bytes(admin if reward_recipient is None else reward_recipient) + bytes(pool) + bytes(32) + bytes(admin)
     keys = [a(dex, "w"), a(market, "sw"), a(quote), a(admin)]
     send(vm, payer, Instruction(core, terms, keys), "Core CreateMarket", market_key)
     m = read(vm, market, b"MKTP\0", 456, core)

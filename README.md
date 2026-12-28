@@ -2,7 +2,7 @@
 
 **v0.13.0 is a local prototype of governance for Percolator on Solana.** This independent project tests two paths.
 
-- **New DAO.** [Genesis](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The same mint then opens MetaDAO decision markets in LiteSVM.
+- **New DAO.** [Genesis](ESCROW.md) lets depositors elect a complete COIN allocation, claim from a PDA-controlled vault and burn unclaimed tokens after expiry. The [native market experiment](INTEGRATION.md#a-genesis-dao-with-a-native-decision-market) pairs claimed COIN with settled fees from the same insured market to seed Hermit's PASS and FAIL pools in LiteSVM. The earlier MetaDAO launch remains a separate test.
 - **Existing DAO.** A MetaDAO decision can add an incentive target, change a target’s weight or change the mint rate. A later decision can veto a pending change. [Integration tests](INTEGRATION.md) cover all three actions and their veto paths in isolated LiteSVM banks.
 
 Insured Genesis uses Percolator's full Core program. A ballot records nominal deposits into the [insurance pool](INSURANCE.md). A withdrawal pays the value of the receipt, which can fall to zero. All tokens and signers are disposable. No programs were deployed and no transaction was sent to a public network.

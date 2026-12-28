@@ -1,0 +1,12 @@
+Incentives SHA-256 c1397ca5a12c20f0c9e4d20a1bcaa9cb594a4979a4ce41258a5597d3675e8490
+Futarchy SHA-256 d7cc78788c318fca32cfe70ef3434edc3fc12f055f5cf94e8c6c2531f8981e75
+PASS  65/35 Genesis vote. 150,000 COIN claimed by treasury. 12,000 fees paid by its insured market.
+PASS  9,999.999999 net quote below floor. No decision proposal, transfer or market.
+PASS  65/35 Genesis vote. 150,000 COIN claimed by treasury. 12,000 fees paid by its insured market.
+PASS  Atomic launch 951 bytes, failed last deposit rolled back. Seed 100,000 COIN + 10,000 quote.
+PASS  Equal prices, FAIL, rate unchanged, entire seed returned.
+PASS  Treasury LP redemption in atoms (100000000000, 10000000000). Empty vaults, both assets conserved, insurance unchanged.
+PASS  65/35 Genesis vote. 150,000 COIN claimed by treasury. 12,000 fees paid by its insured market.
+PASS  Atomic launch 951 bytes, failed last deposit rolled back. Seed 100,000 COIN + 10,000 quote.
+PASS  Buy PASS, rate 8000 bps pending at epoch 2, replay refused.
+PASS  Treasury LP redemption in atoms (71428571429, 14000000000). Empty vaults, both assets conserved, insurance unchanged.

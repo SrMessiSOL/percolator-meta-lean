@@ -26,11 +26,26 @@ The [signed comparison](scripts/compare_futarchy.py) runs two separate configura
 
 The native test follows the [upstream instruction layout](https://github.com/socialitehermit/percolator-futarchy/blob/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/litesvm-tests/src/lib.rs#L218-L435). It uses a single liquidity provider, two classic SPL mints without freeze authority, a 50-slot window and a 5% hurdle. A trade in PASS changes the outcome. Equal prices, one-sided funding and no funding produce FAIL. The program also accepts one raw unit of each asset, which does not guarantee useful trading depth. The MetaDAO test reuses the signed rate and veto scenarios. The trading paths and elapsed slots differ, so [these results](results/governance-alternatives.txt) establish compatibility for SetRate only. They make no comparative cost claim.
 
-After the [dispatch build and fixtures](RUNTIME.md#dispatch-compatibility), supply the [pinned external binary](https://github.com/socialitehermit/percolator-futarchy/blob/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/build/futarchy_gov.so). The script checks its SHA-256 against the [published manifest](https://github.com/socialitehermit/percolator-futarchy/blob/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/programs.json). This optional test runs locally, outside the default CI. The comparison does not bundle the external futarchy binary.
+After the [dispatch build and fixtures](RUNTIME.md#dispatch-compatibility), supply the [pinned external binary](https://github.com/socialitehermit/percolator-futarchy/blob/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/build/futarchy_gov.so). The script checks its SHA-256 against the [published manifest](https://github.com/socialitehermit/percolator-futarchy/blob/3ad2b5ed73fb6839b7a4323e68b5a395ae4c4542/programs.json). The dispatch CI job downloads the pinned binary for both tests. The repository does not bundle it. Run with Lean 4.36.0 on the path.
 
 ```sh
 python -Bs scripts/compare_futarchy.py ../percolator-futarchy/build/futarchy_gov.so
+python -Bs scripts/genesis_futarchy.py ../percolator-futarchy/build/futarchy_gov.so
 ```
+
+### A Genesis DAO with a native decision market
+
+[This signed replay](scripts/genesis_futarchy.py) tests the first SetRate decision in a new realm using Hermit's conditional markets. The existing MetaDAO route keeps its own adapter, Squads execution and separate Incentives configuration. No deployed configuration is switched.
+
+1. Three depositors put 100,000 units of mock quote into a single Lean Core insurance pool. The winning GenesisEscrow plan gets 65,000 votes against 35,000. It allocates all 1,000,000 fixed COIN in shares of 60%, 25% and 15%. The last recipient is the nominated treasury and sole LP. Its elected terms specify 100,000 COIN, a 10,000 quote floor and a wait policy.
+2. During that vote, [two traders](scripts/genesis_fee_quote.py) open and close 60,000 contracts on the **same insured market** at a price of 100. A 10 bps opening fee per side yields 12,000 quote. The designated collector claims those fees after both traders exit. The replay checks the receipts, closed positions, fee balance and insurance cash. It rejects claims by another signer, overpayment and reuse. This uses Lean Core's reward account. The Rust v16 insurance surplus and TWAP custody flows are separate.
+3. After claims, [the Lean budget](scripts/GenesisLiquidity.lean) checks the actual award, balance and collected fees. In this example the signers reserve 1,000 for obligations and 1,000 for a buffer. They offer one lot at the elected amounts. With one more raw unit due, only 9,999.999999 quote remains. The harness waits before creating a decision proposal. The two reserve amounts are test assumptions.
+4. With enough quote, the signers submit one 951-byte transaction that creates the proposal in a blank account, opens a market, transfers 10,000 quote from the collector to the treasury and funds both legs. The treasury keeps 50,000 uncommitted COIN. A request for one extra quote atom on the last leg reverts all five instructions. Realm setup, minting, Genesis claims and account allocation happen earlier.
+5. The [recorded outcomes](results/genesis-futarchy.txt) include both exits. Equal prices lead to FAIL and return the full seed. Buying PASS with 4,000 quote schedules 8,000 bps at epoch 2. The [treasury exit](scripts/genesis_lp_exit.py) then pays 71,428.571429 COIN and 14,000 quote. The trader receives the remaining 28,571.428571 COIN and 1,000 unspent quote. Both vaults empty. Repeated LP claims fail. Depositors subsequently redeem under the existing insurance rules, with 0.001 quote left for permanently locked shares.
+
+The engine accepts conditional liquidity directly. This example creates no spot pool or ICO. Depth, pricing and trading demand are assumptions. Trading changes the treasury's holdings. A fresh decision needs its own funding.
+
+**Trust boundary.** The treasury and collector use separate disposable keys. Mode 2 records the intended treasury. Enforcing DAO custody through a program signer and binding the reserve policy to that signer remain open work. The Lean proofs cover the off-chain lot calculation and when it must wait. They do not attest to balances, identify liabilities or certify the external engine. This experiment covers SetRate only, with a separate reward mint. It does not exercise a TWAP handoff.
 
 ### Governance boundaries
 

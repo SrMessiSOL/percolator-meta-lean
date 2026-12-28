@@ -203,6 +203,7 @@ def mint_setup(vm,payer,cfg):
     return mint.pubkey(),auth
 
 def setup_inc(vm,payer,cfg,f,*,consumer_loader=load):
+    start_slot=vm.get_clock().slot
     vm.add_program(INC,consumer_loader('incentives_module'))
     key=cfg.pubkey()
     create(vm,payer,cfg,208,INC)
@@ -219,7 +220,7 @@ def setup_inc(vm,payer,cfg,f,*,consumer_loader=load):
         t=read(vm,target,b'INCT',168)
         check(t[8:72]==bytes(key)+bytes(asset) and unpack_from('<4Q',t,104)==(w,0,0,0),'bad target init')
     c=read(vm,key,b'INCG',208)
-    check(unpack_from('<3Q',c,128)==(100,10000,2) and unpack_from('<3Q',c,184)==(2,0,7000),'bad schedule')
+    check(unpack_from('<3Q',c,128)==(100,start_slot,2) and unpack_from('<3Q',c,184)==(2,0,7000),'bad schedule')
     if f['ixData'][0]==1:
         check(bytes(addr(INC,b'inct',key,ASSETS[0]))==f['target'],'unregistered target')
 

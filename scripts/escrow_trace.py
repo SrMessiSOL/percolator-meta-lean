@@ -57,11 +57,11 @@ class Escrow:
         self.vault = self.account(self.auth, self.coin)
         self.coin_accounts = {i: self.account(k.pubkey(), self.coin)
                               for i, k in self.signers.items()}
-        self.quote, quote_issuer = self.mint()
+        self.quote, self.quote_issuer = self.mint()
         self.quote_vault = self.account(self.auth, self.quote)
         for who, qty in zip(self.voters, PRINCIPAL, strict=True):
             dest = self.account(who.pubkey(), self.quote)
-            self.mint_to(self.quote, quote_issuer, dest, qty)
+            self.mint_to(self.quote, self.quote_issuer, dest, qty)
         self.mint_to(self.coin, issuer, self.vault, self.supply)
         self.fixed_accounts = [a(self.cfg, "sw"), a(self.coin), a(self.vault),
                                a(self.auth), a(self.quote), a(self.quote_vault), a(TOKEN)]
@@ -133,15 +133,18 @@ class Escrow:
         check(self.balance(self.auth, self.coin) + sum(actual.values()) ==
               word(mint, 36) == self.supply - burned, "COIN conservation")
 
-    def propose(self, amounts, voluntary):
+    def propose(self, amounts, voluntary, *, treasury_lp=False):
         p, creator = Keypair(), Keypair()
         key = p.pubkey()
         cap = len(amounts)
         create(self.vm, self.payer, p, 176 + cap * 48, self.program)
         provider = self.signers[3].pubkey()
-        terms = (pack("<Q32s4Q", 1, bytes(provider), self.order.index(3), LP_COIN,
-                      QUOTE_FLOOR, 0) if voluntary else bytes(72))
-        self.ix("register voluntary LP terms" if voluntary else "register competing no-LP plan",
+        check(not (voluntary and treasury_lp), "select one LP mode")
+        mode = 2 if treasury_lp else int(voluntary)
+        terms = (pack("<Q32s4Q", mode, bytes(provider), self.order.index(3), LP_COIN,
+                      QUOTE_FLOOR, 0) if mode else bytes(72))
+        self.ix(("register competing no-LP plan", "register voluntary LP terms",
+                 "register treasury LP terms")[mode],
                 pack("<BQ", 1, cap) + terms,
                 [a(self.cfg), a(key, "sw"), a(creator.pubkey(), "s")], p, creator)
         metas = [a(self.cfg), a(key, "w"), a(creator.pubkey(), "s")]
