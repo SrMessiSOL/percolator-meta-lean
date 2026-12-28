@@ -11,12 +11,14 @@ permissions:
 jobs:
   rebuild:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
+    env:
+      CORE_REV: 26b0e06d26e6dd5a732229a7dab22d486603645c
+      SVM_REV: dea58dfc7b09bc3f39b1624c7b47a2e7fb626cc5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
 
       - name: Install Lean 4.36.0
         working-directory: ${{ runner.temp }}
@@ -28,33 +30,154 @@ jobs:
           tar --zstd -xf lean.tar.zst --strip-components=1 -C lean
           echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
 
-      - name: Fetch pinned Percolator sources
+      - name: Verify the exact Core, compiler and manifest
         run: |
-          mkdir -p build
+          set -euo pipefail
+          mkdir -p build/logs
           git init -q build/upstream
-          git -C build/upstream fetch --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git 8504f03c9fceba94c1f2bf6dcb0d2b74b3236329
+          git -C build/upstream fetch --no-tags --depth=1 https://github.com/aeyakovenko/percolator-lean.git "$CORE_REV"
           git -C build/upstream checkout --quiet --detach FETCH_HEAD
+          test "$(git -C build/upstream rev-parse HEAD)" = "$CORE_REV"
+          test "$(jq -r '.packages[]|select(.url=="https://github.com/aeyakovenko/lean-svm.git")|.rev' build/upstream/lake-manifest.json)" = "$SVM_REV"
+          jq -e '.[]|select(.entry=="Percolator.Core.program" and .file=="percolator.so")' build/upstream/programs.json > build/logs/expected.json
+          jq -e '.size==253872 and .sha256=="66e481611c5b5c295e50e5b0b9704564c3973d0c4a5dd17260407e4a7f498ccd"' build/logs/expected.json
+          { date -u; lean --version; lake --version; echo "$CORE_REV $SVM_REV"; df -h .; } | tee build/logs/setup.log
+          cat > build/timed <<'SH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          tag="$1"; shift
+          logs="$GITHUB_WORKSPACE/build/logs"
+          echo "$(date -u +%FT%TZ) start $tag" | tee -a "$logs/times.log"
+          /usr/bin/time -v -o "$logs/$tag.time" "$@" > >(tee "$logs/$tag.log") 2>&1 &
+          pid=$!
+          while kill -0 "$pid" 2>/dev/null; do
+            { date -u +%FT%TZ; ps -o pid,etimes,time,pcpu,rss,stat,comm --ppid "$pid" || true; } | tee -a "$logs/$tag.progress"
+            for _ in {1..15}; do sleep 1; kill -0 "$pid" 2>/dev/null || break; done
+          done
+          rc=0; wait "$pid" || rc=$?
+          cat "$logs/$tag.time"
+          echo "$(date -u +%FT%TZ) end $tag seconds=$SECONDS exit=$rc" | tee -a "$logs/times.log"
+          exit "$rc"
+          SH
 
-      - name: Build the upstream Core entrypoint and native LeanSVM CLI
+      - name: Build upstream Lean modules and native lean-svm
         working-directory: build/upstream
         env:
           LEAN_NUM_THREADS: "3"
         run: |
-          lake build Percolator.Core.Program lean-svm:lean-svm
-          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = f2dc7945dbd2af8a30c18a4a1fa6e33911d49995
+          bash ../timed lake lake build Percolator.Core.Program lean-svm:lean-svm
+          test "$(git -C .lake/packages/lean-svm rev-parse HEAD)" = "$SVM_REV"
+          git -C .lake/packages/lean-svm diff --exit-code HEAD
+          git diff --exit-code HEAD
 
-      - name: Compile the full Core with the upstream certification command
+      - name: Certify Core using the unmodified native compiler
+        working-directory: build/upstream
+        env:
+          LEAN_NUM_THREADS: "2"
+          LEAN_PATH: .lake/packages/lean-svm/.lake/build/lib/lean:.lake/build/lib/lean
+        run: |
+          bash ../timed certify .lake/packages/lean-svm/.lake/build/bin/lean-svm build Percolator.Core.Program Percolator.Core.program -o ../percolator.so --certify
+          test "$(stat -c %s ../percolator.so)" = "$(jq -r .size ../logs/expected.json)"
+          echo "$(jq -r .sha256 ../logs/expected.json)  ../percolator.so" | sha256sum --check
+          grep -Eq 'refinement[[:space:]]*:[[:space:]]*CERTIFIED' ../logs/certify.log
+          sha256sum ../percolator.so | tee ../logs/verified.sha256
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: percolator-core-26b0e06d
+          path: build/percolator.so
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Measure internal stages separately and compare with the official ELF
         working-directory: build/upstream
         env:
           LEAN_NUM_THREADS: "2"
         run: |
+          cat > CoreTimings.lean <<'LEAN'
+          import Lean
+          import LeanSVM.Compiler.CertifyDriver
+          import LeanSVM.Compiler.DataLenBoundsCertify
+
+          /-!
+          Native diagnostic companion to the unmodified lean-svm build --certify.
+          The official CLI overlaps spill checking and certification. Here they run
+          in sequence to isolate their costs. Compare both files with programs.json.
+          -/
+          open Lean LeanSVM.Compiler
+
+          private def logLine (line : String) : IO Unit := do
+            let stream ← IO.getStderr
+            stream.putStrLn line
+            stream.flush
+
+          /-- Keep pure work behind a thunk so its evaluation follows the start record. -/
+          @[noinline] private def timed {α : Type} (name : String) (work : Unit → IO α) : IO α := do
+            logLine s!"[{name}] start"
+            let start ← IO.monoMsNow
+            try
+              let result ← work ()
+              logLine s!"[{name}] ok {(← IO.monoMsNow) - start} ms"
+              return result
+            catch err =>
+              logLine s!"[{name}] failed {(← IO.monoMsNow) - start} ms: {err}"
+              throw err
+
+          private def checked {α : Type} (res : Except String α) : IO α :=
+            match res with
+            | .ok a => pure a
+            | .error msg => throw (IO.userError msg)
+
+          private def runTimings (out : System.FilePath) : IO Unit := do
+            if ← out.pathExists then
+              throw (IO.userError s!"Choose a fresh diagnostic path. File exists: {out}")
+            let entry := `Percolator.Core.program
+            let env ← timed "import" fun _ => do
+              initSearchPath (← findSysroot)
+              searchPathRef.modify (fun sp => (".lake/build/lib/lean" : System.FilePath) :: sp)
+              importModules #[{ module := `Percolator.Core.Program }] {}
+            let raw ← timed "lowerEntrypoint" fun _ =>
+              checked (lowerEntrypoint env entry)
+            timed "compileGate.spills" fun _ => do
+              if let some msg := compileGate true raw then throw (IO.userError msg)
+            let core ← timed "certifyLoweredProgram" fun _ =>
+              checked (certifyLoweredProgram entry raw)
+            let res ← timed "certifyModeStages.strict" fun _ =>
+              checked (certifyModeStages .strict env entry {} core)
+            timed "check-result" fun _ => do
+              unless res.translationValid && res.lowerValid && res.optValid && res.refinementValid &&
+                  res.lowerEvidence?.isSome && res.elfBytes == res.prePeepholeElf do
+                throw (IO.userError "Incomplete strict certificate or changed ELF")
+            logLine res.formatCertStats
+            timed "read-bounds" fun _ => logLine (DataLenBounds.readBoundsStatus res.optProg)
+            timed "write-elf" fun _ => do
+              if let some parent := out.parent then IO.FS.createDirAll parent
+              IO.FS.writeBinFile out res.elfBytes
+
+          def main (args : List String) : IO UInt32 := do
+            let [out] := args | do
+              IO.eprintln "usage: core-timings out.so"
+              return 2
+            timed "total-serial" fun _ => runTimings out
+            return 0
+          LEAN
+          cp lakefile.toml lakefile.timings.toml
+          cat >> lakefile.timings.toml <<'TOML'
+
+          [[lean_exe]]
+          name = "core-timings"
+          root = "CoreTimings"
+          supportInterpreter = true
+          TOML
+          bash ../timed build-timings lake -f lakefile.timings.toml build core-timings
           export LEAN_PATH=".lake/packages/lean-svm/.lake/build/lib/lean:.lake/build/lib/lean"
-          .lake/packages/lean-svm/.lake/build/bin/lean-svm build Percolator.Core.Program Percolator.Core.program -o ../percolator.so --certify
-          echo 'e3abc9852d6e4184e9deaf48ac1e851b7a0a1b28b842ab722f415bf541bd7558  ../percolator.so' | sha256sum --check
+          bash ../timed timings .lake/build/bin/core-timings ../core-diag.so
+          cmp ../percolator.so ../core-diag.so
+          echo 'Diagnostic ELF matches the native --certify output' | tee -a ../logs/times.log
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
-          name: percolator-core
-          path: build/percolator.so
-          if-no-files-found: error
+          name: native-core-logs
+          path: build/logs
           retention-days: 7
